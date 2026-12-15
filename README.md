@@ -9,13 +9,13 @@
 </p>
 
 <p align="center">
-  <a href="https://officespeaker.juanquenga.com/">Website</a> ·
+  <a href="https://speaker.juanquenga.com/">Website</a> ·
   <a href="#installing-builds">Download</a> ·
   <a href="#getting-started">Getting started</a> ·
   <a href="https://github.com/JuanQuenga/office-speaker/releases">Release notes</a>
 </p>
 
-[![Office Speaker playing Afterglow over AirPlay, surrounded by the blue waveform](docs/screenshots/office-speaker.png)](https://officespeaker.juanquenga.com/)
+[![Office Speaker playing Afterglow over AirPlay, surrounded by the blue waveform](docs/screenshots/office-speaker.png)](https://speaker.juanquenga.com/)
 
 Use the computer’s speakers, plug in a sound system, or pair a Bluetooth speaker. Anyone on the same Wi-Fi can pick a station from their phone. When someone starts playing from another source, the room switches to their audio.
 
@@ -91,7 +91,7 @@ For signed Mac releases configure repository secrets `CSC_LINK` (base64 Develope
 
 ### Website
 
-The [product site](https://officespeaker.juanquenga.com/) is served from `website/` by Cloudflare Workers. Update the download links and screenshots for each release. Verify the GitHub assets before deploying with `npx wrangler@4 deploy` from the repository root.
+The [product site](https://speaker.juanquenga.com/) is served from `website/` by Cloudflare Workers. Update the download links and screenshots for each release. Verify the GitHub assets before deploying with `npx wrangler@4 deploy` from the repository root.
 
 ### Brand assets
 

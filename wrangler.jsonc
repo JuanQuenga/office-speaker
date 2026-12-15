@@ -1,7 +1,11 @@
 {
   "name": "office-speaker",
   "compatibility_date": "2026-01-01",
-  "assets": { "directory": "./website" },
+  "main": "site-worker.mjs",
+  "assets": { "directory": "./website", "binding": "ASSETS", "run_worker_first": true },
   "workers_dev": true,
-  "routes": [{ "pattern": "officespeaker.juanquenga.com", "custom_domain": true }]
+  "routes": [
+    { "pattern": "speaker.juanquenga.com", "custom_domain": true },
+    { "pattern": "officespeaker.juanquenga.com", "custom_domain": true }
+  ]
 }
