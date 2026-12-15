@@ -1,0 +1,7 @@
+{
+  "name": "office-speaker",
+  "compatibility_date": "2026-01-01",
+  "assets": { "directory": "./website" },
+  "workers_dev": true,
+  "routes": [{ "pattern": "officespeaker.juanquenga.com", "custom_domain": true }]
+}

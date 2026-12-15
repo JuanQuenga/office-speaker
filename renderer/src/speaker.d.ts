@@ -41,6 +41,7 @@ export interface SpeakerState {
   settings: { name: string; volume: number; openAtLogin: boolean };
   soloist: { version: string | null; buildDate: string | null; daysLeft: number | null };
   hasApiKey: boolean;
+  spotifyDeferred: boolean;
   update: {
     supported: boolean;
     status: "idle" | "checking" | "downloading" | "installing" | "ready" | "available" | "current" | "error";
@@ -76,6 +77,7 @@ declare global {
       command(command: "play" | "pause" | "next" | "prev" | "disconnect"): Promise<void>;
       setVolume(percent: number): Promise<void>;
       seek(ms: number): Promise<void>;
+      skipSpotify(name: string): Promise<Result>;
       setup(input: { apiKey: string; name: string; consent: boolean }): Promise<Result>;
       saveSettings(settings: {
         name: string;

@@ -349,20 +349,6 @@ function Benefit({ icon, children }: { icon: IconSvgElement; children: ReactNode
 }
 
 function Setup({ state }: { state: SpeakerState }) {
-  const [name, setName] = useState(state.settings.name);
-  const [apiKey, setApiKey] = useState("");
-  const [consent, setConsent] = useState(false);
-  const [error, setError] = useState("");
-  const installing = state.status === "installing";
-  const problem = error || state.message;
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setError("");
-    const result = await window.speaker.setup({ name, apiKey, consent });
-    if (!result.ok) setError(result.error);
-  };
-
   return (
     <div className="studio onboarding flex h-screen overflow-hidden">
       <aside className="setup-art drag-region">
@@ -377,73 +363,107 @@ function Setup({ state }: { state: SpeakerState }) {
 
       <section className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-background">
         <PaneHeader state={state} />
-        <form onSubmit={submit} className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-8 pb-10">
-          <h2 className="font-heading text-xl font-semibold tracking-tight">Set up this speaker</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Give this room a name people will recognize.</p>
-
-          <FieldGroup className="mt-7 gap-5">
-            <Field>
-              <FieldLabel htmlFor="setup-name">Speaker name</FieldLabel>
-              <Input
-                id="setup-name"
-                value={name}
-                maxLength={60}
-                spellCheck={false}
-                autoComplete="off"
-                disabled={installing}
-                onChange={(event) => setName(event.target.value)}
-              />
-              <FieldDescription>What people see in their Spotify device list.</FieldDescription>
-            </Field>
-
-            <Field>
-              <FieldLabel htmlFor="setup-key">Spotify Soloist API key</FieldLabel>
-              <Input
-                id="setup-key"
-                type="password"
-                value={apiKey}
-                placeholder="Paste the key"
-                autoComplete="off"
-                disabled={installing}
-                onChange={(event) => setApiKey(event.target.value)}
-              />
-              <FieldDescription>
-                Someone with Premium creates it in the <ExternalLink href={DASHBOARD_URL}>developer dashboard</ExternalLink>{" "}
-                under <span className="font-medium text-foreground">Spotify Soloist API Key</span>.
-              </FieldDescription>
-            </Field>
-
-            <Field orientation="horizontal" className="rounded-xl border bg-muted/40 p-3">
-              <Checkbox
-                id="setup-consent"
-                checked={consent}
-                disabled={installing}
-                onCheckedChange={(checked) => setConsent(checked === true)}
-              />
-              <FieldContent>
-                <FieldLabel htmlFor="setup-consent">Download Spotify Soloist from Spotify</FieldLabel>
-                <FieldDescription>
-                  You agree to Spotify's <ExternalLink href={TERMS_URL}>Terms of Use</ExternalLink>. Each version
-                  works for 90 days, so Office Speaker keeps it updated.{" "}
-                  <ExternalLink href={SOLOIST_URL}>About Soloist</ExternalLink>
-                </FieldDescription>
-              </FieldContent>
-            </Field>
-          </FieldGroup>
-
-          <Button
-            type="submit"
-            size="lg"
-            className="mt-7 w-full"
-            disabled={installing || !consent || !apiKey.trim() || !name.trim()}
-          >
-            {installing && <Icon icon={Loading03Icon} className="animate-spin" />}
-            {installing ? state.progress || "Setting up…" : "Set up speaker"}
-          </Button>
-          {problem && !installing && <p className="mt-3 text-center text-xs text-destructive">{problem}</p>}
-        </form>
+        <SpotifySetup state={state} initial />
       </section>
     </div>
+  );
+}
+
+function SpotifySetup({ state, initial = false }: { state: SpeakerState; initial?: boolean }) {
+  const [name, setName] = useState(state.settings.name);
+  const [apiKey, setApiKey] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [error, setError] = useState("");
+  const installing = Boolean(state.progress) || state.status === "installing";
+  const problem = error || (initial && state.message);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError("");
+    const result = await window.speaker.setup({ name: initial ? name : state.settings.name, apiKey, consent });
+    if (!result.ok) setError(result.error);
+  };
+
+  const skip = async () => {
+    const result = await window.speaker.skipSpotify(name);
+    if (!result.ok) setError(result.error);
+  };
+
+  return (
+    <form onSubmit={submit} className={initial ? "mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-8 pb-6" : "rounded-xl border bg-card p-5"}>
+      <h2 className="text-xl font-semibold tracking-tight">Set up Spotify</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {initial ? "Radio and AirPlay work without Spotify." : <>Add <strong>{state.settings.name}</strong> to Spotify’s device list for everyone on this Wi-Fi.</>}
+      </p>
+      <FieldGroup className="mt-4 gap-4">
+        {initial && (
+          <Field>
+            <FieldLabel htmlFor="setup-name">Speaker name</FieldLabel>
+            <Input
+              id="setup-name"
+              value={name}
+              maxLength={60}
+              spellCheck={false}
+              autoComplete="off"
+              disabled={installing}
+              onChange={(event) => setName(event.target.value)}
+            />
+            <FieldDescription className="setup-name-hint">Choose a name people will recognize.</FieldDescription>
+          </Field>
+        )}
+
+        <Field>
+          <FieldLabel htmlFor="setup-key">Spotify Soloist API key</FieldLabel>
+          <Input
+            id="setup-key"
+            type="password"
+            value={apiKey}
+            placeholder="Paste the key"
+            autoComplete="off"
+            disabled={installing}
+            onChange={(event) => setApiKey(event.target.value)}
+          />
+          <FieldDescription>
+            With Spotify Premium, open the <ExternalLink href={DASHBOARD_URL}>developer dashboard</ExternalLink>{" "}
+            and select <span className="font-medium text-foreground">Spotify Soloist API Key</span>.
+          </FieldDescription>
+        </Field>
+
+        <Field orientation="horizontal" className="rounded-xl border bg-muted/40 p-3">
+          <Checkbox
+            id="setup-consent"
+            checked={consent}
+            disabled={installing}
+            onCheckedChange={(checked) => setConsent(checked === true)}
+          />
+          <FieldContent>
+            <FieldLabel htmlFor="setup-consent">Download Spotify Soloist from Spotify</FieldLabel>
+            <FieldDescription>
+              You agree to Spotify's <ExternalLink href={TERMS_URL}>Terms of Use</ExternalLink>. Each version
+              works for 90 days, so Office Speaker keeps it updated.{" "}
+              <ExternalLink href={SOLOIST_URL}>About Soloist</ExternalLink>
+            </FieldDescription>
+          </FieldContent>
+        </Field>
+      </FieldGroup>
+
+      <Button
+        type="submit"
+        size="lg"
+        className="mt-5 w-full"
+        disabled={installing || !consent || !apiKey.trim() || (initial && !name.trim())}
+      >
+        {installing && <Icon icon={Loading03Icon} className="animate-spin" />}
+        {installing ? state.progress || "Setting up…" : "Set up Spotify"}
+      </Button>
+      {initial && (
+        <button type="button" id="skip-spotify" onClick={skip} disabled={installing}
+          className="mt-2 min-h-8 self-center px-4 text-sm font-medium text-primary hover:underline disabled:opacity-50">
+          Skip for now
+        </button>
+      )}
+      {problem && !installing && <p className="mt-3 text-center text-xs text-destructive">{problem}</p>}
+    </form>
   );
 }
 
@@ -525,7 +545,9 @@ function Waiting({ state, onNavigate }: { state: SpeakerState; onNavigate: (page
       <div className="join">
         <div>
           <h2>{busy ? "Starting…" : state.status === "ready" ? "Ready to play" : statusLabel(state)}</h2>
-          <p>On the same Wi-Fi, select <strong>{state.settings.name}</strong> in Spotify’s device list.</p>
+          {state.spotifyDeferred
+            ? <p>Choose a radio station or add Spotify in Settings → Spotify.</p>
+            : <p>On the same Wi-Fi, select <strong>{state.settings.name}</strong> in Spotify’s device list.</p>}
           {(state.airplay.running || state.platform === "darwin") && (
             <p>For AirPlay, select {state.airplay.running ? "this speaker" : "this Mac"} in Control Center.</p>
           )}
@@ -1162,7 +1184,7 @@ function Settings({ state, group, setGroup }: { state: SpeakerState; group: stri
     <div className="flex min-h-0 flex-1 flex-col">
       <PaneHeader state={state} title="Settings" />
       <div className="settings-nav"><div className="segments" role="group" aria-label="Settings sections">
-        {["General", "Connections", "Maintenance"].map(name => (
+        {["General", "Connections", "Spotify", "Maintenance"].map(name => (
           <button type="button" key={name} aria-pressed={group === name} onClick={() => setGroup(name)}>
             {name}
           </button>
@@ -1172,7 +1194,7 @@ function Settings({ state, group, setGroup }: { state: SpeakerState; group: stri
         <div hidden={group !== "General"}>
           <Section title="Speaker" footer="Renaming restarts the speaker, which disconnects whoever is playing.">
             <form onSubmit={saveName}>
-              <Row label="Name in Spotify" htmlFor="speaker-name">
+              <Row label="Speaker name" htmlFor="speaker-name">
                 <Input
                   id="speaker-name"
                   ref={nameRef}
@@ -1270,78 +1292,81 @@ function Settings({ state, group, setGroup }: { state: SpeakerState; group: stri
           </Section>
 
         </div>
-        <div hidden={group !== "Maintenance"}>
-          <AppUpdateSection state={state} />
-          <Section
-            title="Spotify Soloist"
-            footer={
-              <>
-                Spotify's official player. Each version works for 90 days, and Office Speaker installs new ones
-                between songs. <ExternalLink href={SOLOIST_URL}>About Soloist</ExternalLink>
-              </>
-            }
-          >
-            <Row label="Version" description={updateNote || undefined}>
-              <span className="text-[13px] text-muted-foreground tabular-nums">{soloist.version ?? "—"}</span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={checking}
-                onClick={async () => {
-                  setChecking(true);
-                  setUpdateNote(await window.speaker.checkUpdates());
-                  setChecking(false);
-                }}
-              >
-                <Icon icon={Refresh01Icon} className={cn(checking && "animate-spin")} />
-                {checking ? "Checking…" : "Check for updates"}
-              </Button>
-            </Row>
-            <Row label="Time left on this version">
-              <div className="h-1.5 w-28 overflow-hidden rounded-full bg-foreground/10">
-                <div
-                  className={cn("h-full rounded-full", expiresSoon ? "bg-destructive" : "bg-primary")}
-                  style={{ width: `${daysLeft === null ? 0 : Math.min(1, daysLeft / BUILD_LIFETIME_DAYS) * 100}%` }}
-                />
-              </div>
-              <span className={cn("w-16 text-right text-[13px] text-muted-foreground tabular-nums", expiresSoon && "text-destructive")}>
-                {daysLeft === null ? "—" : `${daysLeft} days`}
-              </span>
-            </Row>
-            {editingKey ? (
-              <form onSubmit={saveKey}>
-                <Row label="API key" htmlFor="api-key">
-                  <Input
-                    id="api-key"
-                    type="password"
-                    autoFocus
-                    value={apiKey}
-                    placeholder="Paste the new key"
-                    autoComplete="off"
-                    className="h-8 w-48"
-                    onChange={(event) => setApiKey(event.target.value)}
-                  />
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setEditingKey(false)}>
-                    Cancel
-                  </Button>
-                  <Button type="submit" size="sm" disabled={!apiKey.trim()}>
-                    Save
-                  </Button>
-                </Row>
-              </form>
-            ) : (
-              <Row
-                label="API key"
-                description={keyNote || (state.hasApiKey ? "Saved and encrypted on this computer" : "Not set")}
-              >
-                <Button type="button" variant="outline" size="sm" onClick={() => setEditingKey(true)}>
-                  Replace…
+        <div hidden={group !== "Spotify"}>
+          {state.spotifyDeferred ? <SpotifySetup state={state} /> : (
+            <Section
+              title="Spotify Soloist"
+              footer={
+                <>
+                  Spotify's official player. Each version works for 90 days, and Office Speaker installs new ones
+                  between songs. <ExternalLink href={SOLOIST_URL}>About Soloist</ExternalLink>
+                </>
+              }
+            >
+              <Row label="Version" description={updateNote || undefined}>
+                <span className="text-[13px] text-muted-foreground tabular-nums">{soloist.version ?? "—"}</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={checking}
+                  onClick={async () => {
+                    setChecking(true);
+                    setUpdateNote(await window.speaker.checkUpdates());
+                    setChecking(false);
+                  }}
+                >
+                  <Icon icon={Refresh01Icon} className={cn(checking && "animate-spin")} />
+                  {checking ? "Checking…" : "Check for updates"}
                 </Button>
               </Row>
-            )}
-          </Section>
-
+              <Row label="Time left on this version">
+                <div className="h-1.5 w-28 overflow-hidden rounded-full bg-foreground/10">
+                  <div
+                    className={cn("h-full rounded-full", expiresSoon ? "bg-destructive" : "bg-primary")}
+                    style={{ width: `${daysLeft === null ? 0 : Math.min(1, daysLeft / BUILD_LIFETIME_DAYS) * 100}%` }}
+                  />
+                </div>
+                <span className={cn("w-16 text-right text-[13px] text-muted-foreground tabular-nums", expiresSoon && "text-destructive")}>
+                  {daysLeft === null ? "—" : `${daysLeft} days`}
+                </span>
+              </Row>
+              {editingKey ? (
+                <form onSubmit={saveKey}>
+                  <Row label="API key" htmlFor="api-key">
+                    <Input
+                      id="api-key"
+                      type="password"
+                      autoFocus
+                      value={apiKey}
+                      placeholder="Paste the new key"
+                      autoComplete="off"
+                      className="h-8 w-48"
+                      onChange={(event) => setApiKey(event.target.value)}
+                    />
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setEditingKey(false)}>
+                      Cancel
+                    </Button>
+                    <Button type="submit" size="sm" disabled={!apiKey.trim()}>
+                      Save
+                    </Button>
+                  </Row>
+                </form>
+              ) : (
+                <Row
+                  label="API key"
+                  description={keyNote || (state.hasApiKey ? "Saved and encrypted on this computer" : "Not set")}
+                >
+                  <Button type="button" variant="outline" size="sm" onClick={() => setEditingKey(true)}>
+                    Replace…
+                  </Button>
+                </Row>
+              )}
+            </Section>
+          )}
+        </div>
+        <div hidden={group !== "Maintenance"}>
+          <AppUpdateSection state={state} />
           <Section title="Troubleshooting">
             <Row label="Logs" description="Copy what the speaker has been doing, to share when something's wrong">
               <Button

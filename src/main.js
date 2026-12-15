@@ -173,6 +173,7 @@ function publicState() {
       daysLeft: install?.daysLeft() ?? null,
     },
     hasApiKey: Boolean(readApiKey()),
+    spotifyDeferred: Boolean(settings.spotifyDeferred),
     packaged: app.isPackaged,
     platform: process.platform,
     version: app.getVersion(),
@@ -387,6 +388,7 @@ async function startEngineNow() {
   if (quitting || engine) return;
   const epoch = engineEpoch;
 
+  if (settings.spotifyDeferred) return update({ status: "ready", message: "" });
   const unsupported = unsupportedReason();
   if (unsupported) return update({ status: "unsupported", message: unsupported });
   const apiKey = readApiKey();
@@ -696,6 +698,7 @@ function remoteState() {
     isArtwork: current.source !== "radio",
     stationId: radioState.active ? radioState.station.id : null,
     airplay: Boolean(airplay),
+    spotify: settings.consented && !settings.spotifyDeferred,
   };
 }
 
@@ -903,7 +906,7 @@ function applyPendingUpdate() {
 
 /** @returns {Promise<string>} a short human-readable result */
 async function checkForUpdates({ force = false } = {}) {
-  if (updating || !install?.isInstalled()) return "Nothing to update yet.";
+  if (updating || !settings.consented || settings.spotifyDeferred || !install?.isInstalled()) return "Nothing to update yet.";
   updating = true;
   try {
     const { changed } = await install.remoteChanged();
@@ -1176,26 +1179,40 @@ ipcMain.handle("open-airplay-settings", () => {
   if (isMac) shell.openExternal("x-apple.systempreferences:com.apple.AirDrop-Handoff-Settings.extension");
 });
 
+ipcMain.handle("skip-spotify", (_event, name) => {
+  if (state.status !== "setup") return { ok: false, error: "Setup is no longer pending." };
+  settings.name = cleanName(name) || settings.name;
+  settings.spotifyDeferred = true;
+  settings.consented = false;
+  saveSettings();
+  update({ status: "ready", message: "", progress: "" });
+  startAirPlay();
+  return { ok: true };
+});
+
 ipcMain.handle("setup", async (_event, input) => {
+  if (state.progress) return { ok: false, error: "Spotify setup is already running." };
   const name = cleanName(input?.name);
   const apiKey = cleanKey(input?.apiKey);
   if (!input?.consent) return { ok: false, error: "Agree to download Spotify Soloist to continue." };
   if (!apiKey) return { ok: false, error: "Paste your Spotify Soloist API key." };
   if (!name) return { ok: false, error: "Give the speaker a name." };
 
-  writeApiKey(apiKey);
-  settings = { ...settings, name, consented: true };
-  saveSettings();
+  // Keep the rest of the app available during an optional install from Settings.
+  const deferred = settings.spotifyDeferred;
   if (!install.isInstalled()) {
-    update({ status: "installing", message: "", progress: "Downloading Spotify Soloist…" });
+    update({ status: deferred ? "ready" : "installing", message: "", progress: "Downloading Spotify Soloist…" });
     try {
       await install.install((progress) => update({ progress }));
     } catch (error) {
-      update({ status: "setup", progress: "", message: error.message });
+      update({ status: deferred ? "ready" : "setup", progress: "", message: deferred ? "" : error.message });
       return { ok: false, error: error.message };
     }
   }
-  update({ progress: "" });
+  writeApiKey(apiKey);
+  settings = { ...settings, name: deferred ? settings.name : name, consented: true, spotifyDeferred: false };
+  saveSettings();
+  update({ progress: "", message: "", status: "starting" });
   await restartEngine({ signOut: true });
   startAirPlay();
   return { ok: true };
@@ -1269,7 +1286,7 @@ app.whenReady().then(() => {
   updater = new AppUpdater({ log, netFetch, onChange: () => update({}) });
   createTray();
   startEngine();
-  if (settings.consented) startAirPlay();
+  if (settings.consented || settings.spotifyDeferred) startAirPlay();
   startRemote();
 
   const launchedHidden =

@@ -177,6 +177,23 @@ await section("First launch and setup", async () => {
   }, 20000);
   check("opens on the setup screen", Boolean(first), first?.status);
   await screenshot("1-setup");
+  await evaluate(`window.speaker.skipSpotify(${JSON.stringify(NAME)})`);
+  const skipped = await getState();
+  check("works without a Spotify key", skipped.status === "ready" && skipped.spotifyDeferred && !skipped.hasApiKey);
+  killApp();
+  await sleep(1000);
+  launch();
+  await connect();
+  const resumed = await waitFor(getState, 20000);
+  check("remembers skip and speaker name", resumed?.spotifyDeferred && resumed.settings.name === NAME);
+  await waitFor(() => evaluate('Boolean(document.querySelector("nav button"))'), 10000);
+  await evaluate('[...document.querySelectorAll("nav button")].find(b => b.textContent === "Settings").click()');
+  await waitFor(() => evaluate('Boolean(document.querySelector(".settings-nav"))'), 10000);
+  await evaluate('[...document.querySelectorAll(".settings-nav button")].find(b => b.textContent === "Spotify").click()');
+  check("Spotify setup is available in Settings", await waitFor(
+    () => evaluate('Boolean(document.querySelector(".preferences #setup-key")?.offsetWidth)'), 5000,
+  ));
+  await screenshot("1b-spotify-settings");
 
   const started = Date.now();
   const result = await evaluate(

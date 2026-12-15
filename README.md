@@ -1,37 +1,71 @@
-# Office Speaker
+<p align="center">
+  <img src="renderer/src/app-icon.png" width="76" alt="">
+</p>
 
-![Office Speaker](renderer/src/app-icon.png)
+<h1 align="center">Office Speaker</h1>
 
-Turns a Mac, Windows or Linux computer into a speaker anyone in the office can play to. Pair a Bluetooth speaker with the computer, run Office Speaker, and people play from their own phones:
+<p align="center">
+  Turn a shared computer into a speaker everyone can play from their own phone.
+</p>
 
-- **Spotify:** pick the speaker in Spotify's devices list. Nobody signs in on the computer, and Free and Premium accounts both work.
-- **AirPlay:** play from Apple Music or any app on an iPhone, iPad or Mac.
-- **Radio:** no account needed. Search about 30,000 internet radio stations in the app, or from a phone via a QR code.
+<p align="center">
+  <a href="https://officespeaker.juanquenga.com/">Website</a> ·
+  <a href="#installing-builds">Download</a> ·
+  <a href="#getting-started">Getting started</a> ·
+  <a href="https://github.com/JuanQuenga/office-speaker/releases">Release notes</a>
+</p>
 
-Whoever plays last takes over, like a normal speaker.
+[![Office Speaker playing Afterglow over AirPlay, surrounded by the blue waveform](docs/screenshots/office-speaker.png)](https://officespeaker.juanquenga.com/)
 
-**[Download the latest release](https://github.com/JuanQuenga/office-speaker/releases/latest)** for Apple Silicon Macs (`.dmg`), Windows (`.exe`) or Linux x64 (`.AppImage`).
+Use the computer’s speakers, plug in a sound system, or pair a Bluetooth speaker. Anyone on the same Wi-Fi can pick a station from their phone. When someone starts playing from another source, the room switches to their audio.
 
-For Spotify it runs [Spotify Soloist](https://developer.spotify.com/documentation/soloist), Spotify's official headless player, wrapped in a menu bar / tray app. (Version 0.1 used librespot, which stopped working for Spotify accounts created after late 2024.)
+## Installing builds
 
-Office Speaker isn't affiliated with or endorsed by Spotify or Apple.
+| Platform | Download v0.5.1 | Installation |
+| --- | --- | --- |
+| Apple silicon · macOS 13+ | [Mac disk image](https://github.com/JuanQuenga/office-speaker/releases/download/v0.5.1/Office-Speaker-0.5.1-arm64.dmg) | Signed with Developer ID and notarized by Apple. Drag Office Speaker to Applications, open it and allow local network access. |
+| Windows · x64 | [Windows installer](https://github.com/JuanQuenga/office-speaker/releases/download/v0.5.1/Office-Speaker-Setup-0.5.1.exe) | Requires administrator approval. The installer is unsigned, so Windows may show an unknown publisher warning. |
+| Linux · x64 | [Linux AppImage](https://github.com/JuanQuenga/office-speaker/releases/download/v0.5.1/Office-Speaker-0.5.1-x86_64.AppImage) | Make the AppImage executable and keep it in a folder you can write to. |
 
-![Waiting for someone to pick the speaker](docs/screenshots/idle-light.png)
+**Upgrading from Mac v0.5.0?** Quit Office Speaker and replace the old app in Applications once. The signed version can download future updates in the background.
 
-![Now playing, dark mode](docs/screenshots/playing-dark.png)
+## Getting started
 
-![First-run setup](docs/screenshots/setup-light.png)
+1. Give the speaker a name people will recognize, like **The Studio**.
+2. Choose **Skip for now** to use radio or AirPlay right away. You can connect Spotify later in **Settings → Spotify**.
+3. Join the same Wi-Fi on your phone. Scan the QR code on the **Now Playing** screen to choose radio stations, or select the room in AirPlay or Spotify.
+4. Leave Office Speaker running. You can close its window and reopen it from the menu bar or system tray.
 
-![Settings](docs/screenshots/settings-light.png)
+<p align="center">
+  <img src="website/room.png" width="49%" alt="Now Playing with the speaker ready for a listener">
+  <img src="website/radio.png" width="49%" alt="Radio station browser with Discover, Local and Favorites">
+</p>
 
-![Radio](docs/screenshots/radio-light.png)
+<details>
+<summary>See first launch and Spotify setup</summary>
+
+![First launch with Skip for now below the setup button](docs/screenshots/setup-light.png)
+
+![Add Spotify later in Settings](docs/screenshots/settings-light.png)
+
+</details>
+
+Screenshots use sample tracks and stations.
+
+## Spotify
+
+Office Speaker uses [Spotify Soloist](https://developer.spotify.com/personal/documentation/soloist). With Spotify Premium, open the [developer dashboard](https://developer.spotify.com/dashboard), generate your personal **Spotify Soloist API Key** and enter it in **Settings → Spotify**. Approve the download to install Soloist directly from Spotify. Keep your key private.
+
+Once configured, select the speaker from your Spotify app’s device list. Use Spotify Jam to queue songs together. **Disconnect listener** signs the current listener out. The app clears the listening session on restart.
+
+Soloist builds expire after 90 days. Office Speaker checks for replacements twice a day and normally installs them between songs. Spotify playback requires a current build. Radio and AirPlay work independently.
+
+Office Speaker is an independent project for personal listening. It is not affiliated with Apple or Spotify. [Spotify’s usage terms](https://support.spotify.com/us/article/spotify-public-commercial-use/) apply.
 
 ## AirPlay
 
-People with an iPhone, iPad or Mac can AirPlay to the speaker too, from Apple Music or any app. Whoever plays last takes over, whether that's AirPlay or Spotify. The window shows the song, artwork and progress, and play/pause/skip control the phone.
-
-- **Windows:** Office Speaker has a built-in AirPlay receiver (Settings → AirPlay). It's the classic AirPlay audio protocol that shairport-sync implements, using a JavaScript port of Apple's open-source ALAC decoder. It's audio only, with no multi-room sync.
-- **macOS:** use the AirPlay Receiver built into macOS (System Settings → General → AirDrop & Handoff). Set **Allow AirPlay for** to **Anyone on the same network**. Settings → AirPlay has a shortcut there.
+- **Mac** — Enable AirPlay Receiver in **System Settings → General → AirDrop & Handoff**. Choose who can connect. The app uses the Mac’s built-in receiver.
+- **Windows and Linux** — Enable the built-in audio receiver under **Settings → Connections**. Select the speaker from an iPhone, iPad or Mac. The desktop player shows track information and playback controls when the sender provides them.
 
 ## Radio and the phone page
 
@@ -43,44 +77,21 @@ Each installation defaults to automatic location. Opening Local from either scre
 
 The **phone page** is a small web page the app serves on the office network. The idle screen and Settings show a QR code for it. Anyone on the Wi-Fi can open it, with no app to install, to see what's playing and pick a station. It only offers stations from the directory, so it can't make the speaker fetch arbitrary URLs. You can turn it off in Settings.
 
-Radio, Spotify and AirPlay follow one rule: whoever plays last takes over.
-
-(YouTube isn't included. YouTube blocks most music videos in embedded players unless the player is hosted on a public website, and ripping audio from YouTube, as old Discord bots did, is against YouTube's terms.)
-
-## Using it
-
-1. Install it on the computer connected to the speaker.
-2. On first launch, name the speaker and paste a **Spotify Soloist API key**. Someone with Spotify Premium creates one in the [Spotify developer dashboard](https://developer.spotify.com/dashboard) by clicking **Spotify Soloist API Key**. Office Speaker then downloads Soloist from Spotify's servers.
-3. Leave it running. It lives in the menu bar (Mac) or system tray (Windows) and starts at login.
-4. On a phone on the same Wi-Fi: Spotify → devices icon → pick the speaker. Free and Premium accounts both work.
-
-Whoever picks the speaker last takes over, like a normal Connect speaker. People can also join the current listener's Jam and add songs from their own account. The window and tray show what's playing and include **Disconnect listener**, which signs that person out. Nobody stays signed in after the app restarts.
-
-### Requirements and limits
-
-- **Apple Silicon Mac (macOS 13+), x86_64 Windows or x86_64 Linux.** Intel Macs aren't supported.
-- **A Soloist API key.** It is created once by someone with Premium and stored encrypted on the computer.
-- **Same network.** Discovery uses mDNS/Bonjour. Wi-Fi with client isolation or blocked multicast hides the speaker, as it would a Sonos.
-- **Soloist updates.** Each Soloist build works for 90 days. Office Speaker checks Spotify's servers twice a day and swaps in new builds between songs. If Spotify stops publishing builds, the speaker stops working when the last build expires, and the app warns 14 days ahead.
-- **Spotify's terms.** Soloist can't be redistributed, so it's never bundled. Each computer downloads it from Spotify after the user agrees to Spotify's terms. Spotify's terms don't clearly address using Soloist this way.
-- **Output device.** On Mac and Windows, Soloist plays to the system default output.
-- **Mac discovery.** Soloist's own network announcement doesn't work on Macs ([spotify/soloist#33](https://github.com/spotify/soloist/issues/33)). Office Speaker announces the speaker through Bonjour instead.
-
-## Installing builds
-
-Download the installer for your platform from [Releases](https://github.com/JuanQuenga/office-speaker/releases). On macOS, move Office Speaker into Applications and allow local network access. The Windows installer requires administrator approval. On Linux, make the AppImage executable and keep it in a directory you can write to.
-
 ## Updates
 
 Installed copies check GitHub Releases 30 seconds after launch and every six hours. Open **Settings → Maintenance → Office Speaker** for a manual check. Windows, Linux AppImages and Developer ID signed Mac releases download updates in the background. Hover over the update button at the bottom left or focus it with Tab to see what’s new. Click **Restart to update** when the room is idle. Restarting interrupts playback. Windows may ask for administrator approval. No update is installed on ordinary quit.
 
-Earlier ad-hoc Mac builds open the release page. Install the first signed build manually to enable future in-app updates. Development previews never install updates. Spotify Soloist has its own independent update process.
+Development previews never install updates. Spotify Soloist has its own independent update process.
 
 ### Publishing a release
 
-Refresh the short bullets in `build/release-notes.md` for the sidebar and GitHub release page. Bump the package version and lockfile together and push a matching `vX.Y.Z` tag. CI builds the installers and publishes them with the update feeds after the Linux download and Windows installation tests pass. Keep the generated filenames and manifests together.
+Refresh the short bullets in `build/release-notes.md` for the sidebar and GitHub release page. Bump the package version and lockfile together and push a matching `vX.Y.Z` tag. CI prepares the installers and update feeds after the Linux download and Windows installation tests pass. Keep the generated filenames and manifests together.
 
-For signed Mac releases configure repository secrets `CSC_LINK` (base64 Developer ID Application certificate and private key in PKCS#12 format), `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`. Only tag builds use those secrets. CI verifies the signature and notarization before publishing the Mac ZIP and `latest-mac.yml`. Without a certificate it publishes only the ad-hoc DMG for Mac. Keep the signing identity consistent between releases.
+For signed Mac releases configure repository secrets `CSC_LINK` (base64 Developer ID Application certificate and private key in PKCS#12 format), `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`. Only tag builds use those secrets. CI verifies the signature and notarization before publishing the Mac ZIP and `latest-mac.yml`. Without CI signing credentials, the workflow creates a draft without Mac downloads. Attach the signed, notarized DMG, the ZIP containing the notarized app, its blockmap and the matching `latest-mac.yml` before publishing. Keep the signing identity consistent between releases.
+
+### Website
+
+The [product site](https://officespeaker.juanquenga.com/) is served from `website/` by Cloudflare Workers. Update the download links and screenshots for each release. Verify the GitHub assets before deploying with `npx wrangler@4 deploy` from the repository root.
 
 ### Brand assets
 
@@ -88,17 +99,17 @@ The master is `assets/office-speaker.png`. Run `bash build/icons.sh` with ImageM
 
 ## Privacy and network
 
-- **Listening on the network:** Office Speaker listens on the local network for Spotify Connect (through Soloist), AirPlay (Windows, port 5000 when free), and the phone page (port 7979 when free). You can turn off AirPlay and the phone page in Settings.
+- **Listening on the network:** Office Speaker listens on the local network for Spotify Connect (through Soloist), AirPlay (Windows and Linux, port 5000 when free), and the phone page (port 7979 when free). You can turn off AirPlay and the phone page in Settings.
 - **Outbound connections:** it only talks to Spotify (Soloist downloads and updates), GeoJS and Nominatim (Local Radio), Radio Browser (station search), the radio stations you play, and GitHub (app updates).
-- **The Soloist API key:** stored encrypted with the OS keychain. It's passed to Soloist on its command line, because that's the only way Soloist accepts it ([spotify/soloist#12](https://github.com/spotify/soloist/issues/12)). That means other users on the same computer could see it in a process list.
-- **Nothing else leaves the computer:** no analytics, telemetry or accounts.
+- **The Soloist API key:** encrypted when Electron’s OS-backed storage is available, with a plaintext fallback when unavailable. It's passed to Soloist on its command line, because that's the only way Soloist accepts it ([spotify/soloist#12](https://github.com/spotify/soloist/issues/12)). That means other users on the same computer could see it in a process list.
+- **Analytics** — Office Speaker has no built-in usage tracking.
 
 ## Development
 
 Requirements: Node 24.
 
 ```sh
-npm install
+npm ci
 npm start          # builds the window with Vite, then launches the app
 npm run typecheck
 npm test           # ALAC decoder round trip

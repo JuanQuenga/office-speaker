@@ -35,12 +35,17 @@ jobs:
           if [[ -n "$CSC_LINK" ]]; then
             : "${CSC_KEY_PASSWORD:?}" "${APPLE_ID:?}" "${APPLE_APP_SPECIFIC_PASSWORD:?}" "${APPLE_TEAM_ID:?}"
             npm pkg delete build.mac.identity
-            npm pkg set build.forceCodeSigning=true macOta=true --json
+            npm pkg set build.forceCodeSigning=true build.dmg.sign=true macOta=true --json
             npm run dist:mac
             app="dist/mac-arm64/Office Speaker.app"
             codesign --verify --deep --strict "$app"
             codesign -dv --verbose=4 "$app" 2>&1 | grep '^Authority=Developer ID Application:'
             xcrun stapler validate "$app"
+            dmg=(dist/*.dmg)
+            codesign --verify --strict "${dmg[0]}"
+            xcrun notarytool submit "${dmg[0]}" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --wait
+            xcrun stapler staple "${dmg[0]}"
+            xcrun stapler validate "${dmg[0]}"
             test -s dist/latest-mac.yml
             ls dist/*.zip
           else
@@ -153,7 +158,14 @@ jobs:
           path: artifacts
           merge-multiple: true
           pattern: office-speaker-*
+      # Without CI signing credentials, attach locally notarized Mac assets to the draft.
+      - name: Exclude ad-hoc Mac installers
+        run: |
+          if [ ! -s artifacts/latest-mac.yml ]; then
+            rm -f artifacts/*.dmg
+          fi
       - uses: softprops/action-gh-release@v2
         with:
+          draft: ${{ hashFiles('artifacts/latest-mac.yml') == '' }}
           body_path: build/release-notes.md
           files: artifacts/*

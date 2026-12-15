@@ -1,3 +1,4 @@
-- Change your location in Local Radio.
-- Keep your place when switching tabs.
-- Install updates from the sidebar.
+- Start with radio or AirPlay and add Spotify later in Settings.
+- Find nearby stations and change your location in Local Radio.
+- Switch radio tabs without losing your place.
+- See what’s new and restart to update from the sidebar.

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 40 176 176" fill="url(#wave)">
+  <title>Office Speaker</title>
+  <defs>
+    <linearGradient id="wave" gradientUnits="userSpaceOnUse" x1="47" y1="128" x2="209" y2="128">
+      <stop stop-color="#cae8ff"/>
+      <stop offset=".48" stop-color="#8ec6ff"/>
+      <stop offset="1" stop-color="#8089ff"/>
+    </linearGradient>
+  </defs>
+  <path d="M47 109 Q47 107 49 106 L65 97 Q69 95 69 99 V166 Q69 171 65 169 L49 160 Q47 159 47 157Z"/>
+  <path d="M82 79 Q82 77 84 76 L100 67 Q104 65 104 69 V162 Q104 164 102 165 L86 174 Q82 176 82 172Z"/>
+  <path d="M117 88 Q117 83 121 85 L137 94 Q139 95 139 97 V177 Q139 179 137 180 L121 189 Q117 191 117 187Z"/>
+  <path d="M152 64 Q152 62 154 61 L170 52 Q174 50 174 54 V192 Q174 194 172 195 L156 204 Q152 206 152 202Z"/>
+  <path d="M187 90 Q187 85 191 87 L207 96 Q209 97 209 99 V157 Q209 159 207 160 L191 169 Q187 171 187 167Z"/>
+</svg>

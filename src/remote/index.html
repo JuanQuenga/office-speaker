@@ -360,7 +360,9 @@
           }
           $("hint").textContent = s.source
             ? ""
-            : `To play your own music, pick “${s.name}” in Spotify's devices list${s.airplay ? " or AirPlay to it from your iPhone" : ""}.`;
+            : !s.spotify
+              ? (s.airplay ? `Choose a station below or select “${s.name}” in AirPlay.` : "Choose a radio station below.")
+              : `To play your own music, pick “${s.name}” in Spotify's devices list${s.airplay ? " or AirPlay to it from your iPhone" : ""}.`;
           markCurrent();
         } catch {
           $("status").textContent = "Can't reach the speaker";

@@ -60,6 +60,7 @@
 .preferences label {font-size:14px}
 @media (max-height:600px) {
   .setup-art {gap:10px;padding-top:44px}
+  .onboarding .setup-name-hint {display:none}
   .onboarding section form > div {margin-top:14px;gap:12px}
   .onboarding button[type=submit] {margin-top:15px}
   .join {margin-block:18px}

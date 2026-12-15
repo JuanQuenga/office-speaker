@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Office Speaker — Share a speaker from your phone</title>
+<meta name="description" content="Turn a Mac, Windows PC or Linux computer into a shared speaker. Play from your phone with Spotify or AirPlay, or pick an internet radio station over Wi-Fi.">
+<meta name="theme-color" content="#eff4ff">
+<meta property="og:title" content="Office Speaker — Pass the aux.">
+<meta property="og:description" content="Use the computer you already have to share music in the room.">
+<meta property="og:image" content="https://officespeaker.juanquenga.com/player.png">
+<link rel="canonical" href="https://officespeaker.juanquenga.com/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script defer src="site.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="favicon.svg" alt="" width="38" height="38">Office Speaker</a>
+  <nav aria-label="Main">
+    <a href="#guide">How it works</a>
+    <a href="https://github.com/JuanQuenga/office-speaker">GitHub <span aria-hidden="true">↗</span></a>
+    <a class="small" href="#download">Download</a>
+  </nav>
+</header>
+<main>
+  <section class="hero">
+    <h1>Pass the aux.</h1>
+    <p>Turn a shared computer into a speaker everyone<br class="wide"> can play from their own phone.</p>
+    <a class="action" href="#download">
+      <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+      Get Office Speaker
+    </a>
+    <p class="platform">Free for Mac, Windows and Linux</p>
+    <figure>
+      <div class="stage">
+        <svg id="sound" viewBox="0 0 1500 560" preserveAspectRatio="none" aria-hidden="true">
+          <defs><linearGradient id="ink"><stop stop-color="#1249ed"/><stop offset=".3" stop-color="#618afa"/><stop offset=".65" stop-color="#334eed"/><stop offset="1" stop-color="#6645ed"/></linearGradient></defs>
+          <g stroke="url(#ink)" fill="none" stroke-width="1.3"></g>
+        </svg>
+        <div class="screen">
+          <img id="preview" src="player.png" width="1960" height="1320" fetchpriority="high" alt="Office Speaker playing Afterglow over AirPlay in The Studio">
+        </div>
+      </div>
+      <div class="switch" role="group" aria-label="Choose an app preview">
+        <button data-image="player" aria-pressed="true">Now playing</button>
+        <button data-image="radio" aria-pressed="false">Radio</button>
+        <button data-image="room" aria-pressed="false">Standby</button>
+      </div>
+      <figcaption>Office Speaker 0.5.1 with sample music and stations.</figcaption>
+    </figure>
+  </section>
+  <section class="split" id="guide">
+    <h2>How it works</h2>
+    <div class="guide">
+      <h3>Choose the room’s computer</h3>
+      <p>Use its speakers, plug in a sound system, or pair a Bluetooth speaker. Give the computer a name you’ll recognize on your phone, like “The Studio.”</p>
+      <h3>Connect over Wi-Fi</h3>
+      <p>Join the same network as the computer. Use AirPlay from an Apple device or <a href="#setup">set up Spotify</a> to see the room in your device list. For radio, scan the QR code in the app and pick a station from your phone.</p>
+      <h3>Take turns</h3>
+      <p>When someone starts playing, the room switches to their audio. You can also join a Spotify Jam to queue songs together.</p>
+    </div>
+  </section>
+  <section id="download" class="split">
+    <div><h2>Get Office<br>Speaker</h2><a class="release" href="https://github.com/JuanQuenga/office-speaker/releases/tag/v0.5.1">Release notes for v0.5.1 ↗</a></div>
+    <div>
+      <p id="setup"><strong>Start listening without a Spotify account.</strong><br>Choose “Skip for now” to use radio or AirPlay. Add a <a href="https://developer.spotify.com/personal/documentation/soloist/concepts/authentication">personal Soloist key</a> later in Settings → Spotify. Creating a key requires Spotify Premium.</p>
+      <a class="file" href="https://github.com/JuanQuenga/office-speaker/releases/download/v0.5.1/Office-Speaker-0.5.1-arm64.dmg">
+        <span>Download for Mac<small>Apple silicon · macOS 13+ · Developer ID signed · Apple notarized</small></span><span aria-hidden="true">↓</span>
+      </a>
+      <a class="file" href="https://github.com/JuanQuenga/office-speaker/releases/download/v0.5.1/Office-Speaker-Setup-0.5.1.exe">
+        <span>Download for Windows<small>64-bit Intel or AMD · Unsigned .exe</small></span><span aria-hidden="true">↓</span>
+      </a>
+      <a class="file" href="https://github.com/JuanQuenga/office-speaker/releases/download/v0.5.1/Office-Speaker-0.5.1-x86_64.AppImage">
+        <span>Download for Linux<small>64-bit Intel or AMD · AppImage</small></span><span aria-hidden="true">↓</span>
+      </a>
+      <p class="note">Upgrading from Mac v0.5.0? Install this version manually once to enable in-app updates. Windows may show an unknown publisher warning. <a href="https://github.com/JuanQuenga/office-speaker#installing-builds">Installation guide</a>.</p>
+    </div>
+  </section>
+  <section class="split questions">
+    <h2>Good to know</h2>
+    <div>
+      <details><summary>How do I find local radio?</summary><p>Open Radio → Local on the computer or phone. The app estimates your city from the speaker’s internet connection. Use Change location to choose a city and region or a US ZIP code.</p></details>
+      <details><summary>How do updates work?</summary><p>Hover over the update button in the lower left to read what’s new. Choose Restart to update when nobody’s listening. You can also check manually in Settings → Maintenance.</p></details>
+      <details><summary>Who can control the speaker?</summary><p>Anyone on the same network can open the radio page while it’s enabled. Use a Wi-Fi network you trust. You can turn the phone page off in Settings.</p></details>
+      <details><summary>Can I use my Mac for AirPlay?</summary><p>On a supported Mac, enable AirPlay Receiver in System Settings under General → AirDrop &amp; Handoff. Windows uses the receiver built into Office Speaker.</p></details>
+      <details><summary>What about music licensing?</summary><p>Office Speaker is an independent project for personal listening. It doesn’t provide licenses for public or commercial playback. Each service’s terms still apply. <a href="https://support.spotify.com/us/article/spotify-public-commercial-use/">Spotify’s usage terms</a>.</p></details>
+      <details><summary>Where can I report a problem?</summary><p><a href="https://github.com/JuanQuenga/office-speaker/issues">Open an issue on GitHub</a> with your operating system and app version. Keep personal details and API keys out of screenshots and logs.</p></details>
+    </div>
+  </section>
+</main>
+<footer><span>Office Speaker by <a href="https://www.juanquenga.com/">Juan Quenga</a></span><span>Independent of Spotify and Apple.</span></footer>
+</body>
+</html>
