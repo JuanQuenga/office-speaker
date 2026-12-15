@@ -23,6 +23,7 @@ const { AirPlayReceiver } = require("./airplay/raop");
 const QRCode = require("qrcode");
 
 const { Announcer } = require("./announce");
+const { RadioLocation } = require("./location");
 const { RadioDirectory, cleanStation, relayStream } = require("./radio");
 const { RemoteServer } = require("./remote");
 const { SoloistInstall, defaultRoot, netFetch, unsupportedReason } = require("./soloist");
@@ -158,6 +159,8 @@ function publicState() {
     radio: {
       station: radioState.active ? radioState.station : null,
       status: radioState.active ? radioState.status : "idle",
+      location: settings.radioLocation?.query ?? "",
+      area: settings.radioLocation?.area ?? radioLocation.detectedArea,
       favorites: settings.radioFavorites ?? [],
       recent: settings.radioRecent ?? [],
     },
@@ -548,6 +551,7 @@ function command(name) {
 // ---------------------------------------------------------------- radio
 
 const directory = new RadioDirectory({ userAgent: `OfficeSpeaker/${app.getVersion()}`, log });
+const radioLocation = new RadioLocation(netFetch, directory.userAgent + " (https://github.com/JuanQuenga/office-speaker)");
 const stationCache = new Map(); // id -> station, for stations picked from the phone page
 const browseCache = new Map(); // query -> { at, stations }
 
@@ -560,16 +564,26 @@ const radioState = {
   generation: 0,
 };
 
-async function browseRadio({ q, tag }) {
-  const key = q ? `q:${q.toLowerCase()}` : tag ? `t:${tag.toLowerCase()}` : "popular";
+async function browseRadio({ q, tag, local }) {
+  let place = local ? settings.radioLocation : null;
+  if (local && !place) {
+    const previousArea = radioLocation.detectedArea;
+    try {
+      place = await radioLocation.automatic();
+    } finally {
+      // Show the resolved city even while the station directory is slow or offline.
+      if (previousArea !== radioLocation.detectedArea) update({});
+    }
+  }
+  const key = place ? `local:${place.latitude},${place.longitude}` : q ? `q:${q.toLowerCase()}` : tag ? `t:${tag.toLowerCase()}` : "popular";
   const cached = browseCache.get(key);
-  if (cached && Date.now() - cached.at < 5 * 60 * 1000) return cached.stations;
-  const stations = q ? await directory.search(q) : tag ? await directory.byTag(tag) : await directory.popular();
+  if (cached && Date.now() - cached.at < 5 * 60 * 1000) return { stations: cached.stations, area: place?.area };
+  const stations = place ? await directory.nearby(place) : q ? await directory.search(q) : tag ? await directory.byTag(tag) : await directory.popular();
   if (stationCache.size > 3000) stationCache.clear(); // favorites/recents are looked up separately
   for (const station of stations) stationCache.set(station.id, station);
   if (browseCache.size > 100) browseCache.delete(browseCache.keys().next().value);
   browseCache.set(key, { at: Date.now(), stations });
-  return stations;
+  return { stations, area: place?.area };
 }
 
 function knownStation(id) {
@@ -1017,12 +1031,12 @@ const HEADER_HEIGHT = 52;
 
 function windowBackground() {
   if (isMac) return "#00000000"; // let the sidebar's vibrancy show through
-  return nativeTheme.shouldUseDarkColors ? "#0b0b0c" : "#ffffff";
+  return nativeTheme.shouldUseDarkColors ? "#18191c" : "#f8f8fa";
 }
 
 function titleBarOverlay() {
   const dark = nativeTheme.shouldUseDarkColors;
-  return { color: dark ? "#0b0b0c" : "#ffffff", symbolColor: dark ? "#e5e5e5" : "#262626", height: HEADER_HEIGHT };
+  return { color: dark ? "#18191c" : "#f8f8fa", symbolColor: dark ? "#e5e5e5" : "#262626", height: HEADER_HEIGHT };
 }
 
 nativeTheme.on("updated", () => {
@@ -1075,7 +1089,11 @@ function showWindow() {
     win = null;
     if (isMac) app.dock?.hide();
   });
-  if (isMac) app.dock?.show();
+  if (isMac) {
+    // The development bundle otherwise shows Electron’s icon in the Dock.
+    if (!app.isPackaged) app.dock?.setIcon(path.join(__dirname, "..", "assets", "icon-256.png"));
+    app.dock?.show();
+  }
 }
 
 // ---------------------------------------------------------------- IPC
@@ -1120,9 +1138,22 @@ ipcMain.handle("set-volume", (_event, percent) => {
   } else sendSoloist("set_volume", { volume });
 });
 
+ipcMain.handle("radio-location", async (_event, input) => {
+  const previous = settings.radioLocation;
+  try {
+    settings.radioLocation = await radioLocation.manual(input);
+    saveSettings();
+    update({});
+    return { ok: true };
+  } catch (error) {
+    settings.radioLocation = previous;
+    return { ok: false, error: error.message };
+  }
+});
+
 ipcMain.handle("radio-browse", async (_event, query) => {
   try {
-    return { ok: true, stations: await browseRadio(query ?? {}) };
+    return { ok: true, ...(await browseRadio(query ?? {})) };
   } catch (error) {
     return { ok: false, error: `Couldn't load stations (${error.message})`, stations: [] };
   }

@@ -14,7 +14,8 @@
     "dist:mac": "vite build && electron-builder --mac --arm64 --publish never",
     "dist:win": "vite build && electron-builder --win --x64 --publish never",
     "dist:linux": "vite build && electron-builder --linux AppImage --publish never",
-    "test": "node test/alac-roundtrip.mjs"
+    "test": "node --test test/*.test.js && node test/alac-roundtrip.mjs",
+    "test:radio-ui": "vite build && electron test/radio-navigation.cjs"
   },
   "devDependencies": {
     "@audio/encode-alac": "^1.0.2",
@@ -55,6 +56,7 @@
         "zip"
       ],
       "category": "public.app-category.music",
+      "artifactName": "Office-Speaker-${version}-${arch}.${ext}",
       "identity": "-",
       "extendInfo": {
         "LSUIElement": true,
@@ -82,7 +84,9 @@
       "artifactName": "Office-Speaker-Setup-${version}.${ext}"
     },
     "linux": {
-      "category": "Audio"
+      "category": "Audio",
+      "target": ["AppImage"],
+      "artifactName": "Office-Speaker-${version}-${arch}.${ext}"
     },
     "publish": [
       {

@@ -24,11 +24,57 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - run: npm run dist:mac
+      - name: Package Mac app
+        env:
+          CSC_LINK: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.APPLE_TEAM_ID || '' }}
+        run: |
+          if [[ -n "$CSC_LINK" ]]; then
+            : "${CSC_KEY_PASSWORD:?}" "${APPLE_ID:?}" "${APPLE_APP_SPECIFIC_PASSWORD:?}" "${APPLE_TEAM_ID:?}"
+            npm pkg delete build.mac.identity
+            npm pkg set build.forceCodeSigning=true macOta=true --json
+            npm run dist:mac
+            app="dist/mac-arm64/Office Speaker.app"
+            codesign --verify --deep --strict "$app"
+            codesign -dv --verbose=4 "$app" 2>&1 | grep '^Authority=Developer ID Application:'
+            xcrun stapler validate "$app"
+            test -s dist/latest-mac.yml
+            ls dist/*.zip
+          else
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+            npm run dist:mac
+            # Never offer an ad-hoc build to signed clients.
+            rm -f dist/latest-mac.yml dist/*.zip dist/*.blockmap
+          fi
       - uses: actions/upload-artifact@v5
         with:
           name: office-speaker-mac
-          path: dist/*.dmg
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/*.blockmap
+            dist/latest-mac.yml
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run dist:linux
+      - run: xvfb-run -a node_modules/.bin/electron --no-sandbox test/appimage-update.cjs
+      - uses: actions/upload-artifact@v5
+        with:
+          name: office-speaker-linux
+          path: |
+            dist/*.AppImage
+            dist/latest-linux.yml
 
   windows:
     runs-on: windows-latest
@@ -89,7 +135,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [mac, windows, windows-smoke]
+    needs: [mac, linux, windows, windows-smoke]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -109,4 +155,5 @@ jobs:
           pattern: office-speaker-*
       - uses: softprops/action-gh-release@v2
         with:
+          body_path: build/release-notes.md
           files: artifacts/*

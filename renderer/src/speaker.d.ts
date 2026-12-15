@@ -43,16 +43,19 @@ export interface SpeakerState {
   hasApiKey: boolean;
   update: {
     supported: boolean;
-    status: "idle" | "checking" | "downloading" | "ready" | "available" | "current" | "error";
+    status: "idle" | "checking" | "downloading" | "installing" | "ready" | "available" | "current" | "error";
     version: string | null;
     percent: number;
     error: string;
     canInstall: boolean;
+    releaseNotes?: string[];
   };
   source: "spotify" | "airplay" | "radio" | null;
   radio: {
     station: Station | null;
     status: "idle" | "buffering" | "playing" | "paused" | "error";
+    location: string;
+    area: string;
     favorites: Station[];
     recent: Station[];
   };
@@ -81,7 +84,8 @@ declare global {
         airplay?: boolean;
         remote?: boolean;
       }): Promise<Result>;
-      radioBrowse(query: { q?: string; tag?: string }): Promise<{ ok: boolean; error?: string; stations: Station[] }>;
+      setRadioLocation(input: string): Promise<Result>;
+      radioBrowse(query: { q?: string; tag?: string; local?: boolean }): Promise<{ ok: boolean; area?: string; error?: string; stations: Station[] }>;
       radioPlay(station: Station): Promise<Result>;
       radioStop(): Promise<void>;
       radioFavorite(station: Station, on: boolean): Promise<void>;

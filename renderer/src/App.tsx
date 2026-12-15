@@ -1,9 +1,15 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
   Alert02Icon,
+  ArrowDown01Icon,
+  Globe02Icon,
+  Cancel01Icon,
+  FilterHorizontalIcon,
+  Location01Icon,
   ArrowUpRight01Icon,
   CheckmarkCircle02Icon,
+  Tick02Icon,
   Copy01Icon,
   Loading03Icon,
   MusicNote03Icon,
@@ -26,7 +32,9 @@ import {
   VolumeLowIcon,
 } from "@hugeicons/core-free-icons";
 
+import { countryName, isActive, StationIcon, Tuner } from "./Tuner";
 import appIcon from "./app-icon.png";
+import "./studio.css";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -84,6 +92,7 @@ function statusLabel(state: SpeakerState) {
 export function App() {
   const [state, setState] = useState<SpeakerState | null>(null);
   const [page, setPage] = useState<Page>("player");
+  const [settingsGroup, setSettingsGroup] = useState("General");
 
   useEffect(() => {
     const off = window.speaker.onState(setState);
@@ -99,7 +108,7 @@ export function App() {
 
   if (state.status === "unsupported") {
     return (
-      <div className="drag-region grid h-screen place-items-center bg-background p-8">
+      <div className="studio drag-region grid h-screen place-items-center bg-background p-8">
         <div className="max-w-sm text-center">
           <div className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl bg-destructive/10 text-destructive">
             <Icon icon={Alert02Icon} className="size-6" />
@@ -116,7 +125,7 @@ export function App() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="studio flex h-screen overflow-hidden">
       <Sidebar state={state} page={page} onNavigate={setPage} />
       <main className="flex min-w-0 flex-1 flex-col border-l bg-background">
         {page === "player" ? (
@@ -124,7 +133,7 @@ export function App() {
         ) : page === "radio" ? (
           <RadioPage state={state} />
         ) : (
-          <Settings state={state} />
+          <Settings state={state} group={settingsGroup} setGroup={setSettingsGroup} />
         )}
       </main>
     </div>
@@ -136,11 +145,11 @@ function PaneHeader({ state, title }: { state: SpeakerState; title?: string }) {
   return (
     <header
       className={cn(
-        "drag-region relative z-10 flex h-13 shrink-0 items-center px-6",
+        "drag-region relative z-10 flex h-18 shrink-0 items-center px-8",
         state.platform === "win32" && "pr-38",
       )}
     >
-      {title && <h1 className="font-heading text-[15px] font-semibold tracking-tight">{title}</h1>}
+      {title && <h1 className="pane-heading">{title}</h1>}
     </header>
   );
 }
@@ -162,14 +171,64 @@ function NavItem({
     <button
       type="button"
       onClick={onClick}
+      aria-current={active ? "page" : undefined}
       className={cn(
-        "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-        active ? "bg-foreground/8 text-foreground" : "text-foreground/70 hover:bg-foreground/5 hover:text-foreground",
+        "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+        active ? "bg-primary/12 text-primary" : "text-foreground/70 hover:bg-foreground/5 hover:text-foreground",
       )}
     >
       <Icon icon={icon} className={cn("size-4", active ? "text-primary" : "text-foreground/50")} />
       {label}
     </button>
+  );
+}
+
+function SidebarUpdate({ update, active }: { update: SpeakerState["update"]; active: boolean }) {
+  const [dismissed, setDismissed] = useState(false);
+  const { status, version, percent, releaseNotes } = update;
+  if (!["downloading", "ready", "available", "installing"].includes(status)) return null;
+
+  const manual = status === "available";
+  const busy = status === "downloading" || status === "installing";
+  const label = status === "downloading" ? `Downloading ${percent}%`
+    : status === "installing" ? "Restarting…" : manual ? "Download update" : "Restart to update";
+
+  return (
+    <div className="sidebar-update relative z-30 mx-3 mb-3"
+      onMouseEnter={() => setDismissed(false)}
+      onFocus={() => setDismissed(false)}
+      onKeyDown={event => { if (event.key === "Escape") setDismissed(true); }}>
+      <button type="button" aria-describedby="release-summary" aria-disabled={busy}
+        onClick={() => { if (!busy) window.speaker.appUpdateInstall(); }}
+        className="update-action">
+        <Icon icon={busy ? Loading03Icon : manual ? ArrowUpRight01Icon : Refresh01Icon}
+          className={cn("size-4", busy && "motion-safe:animate-spin")} />
+        {label}
+        {status === "downloading" && <span className="update-progress" style={{ width: percent + "%" }} />}
+      </button>
+      <div id="release-summary" role="tooltip" hidden={dismissed}
+        className="absolute bottom-full left-0 w-72 pb-2">
+        <div className="release-card">
+          <div className="release-heading">
+            <strong>What’s new</strong>
+            <span>v{version}</span>
+            <SoundField compact />
+          </div>
+          {releaseNotes?.length ? (
+            <ul>
+              {releaseNotes.map((note, i) => (
+                <li key={i}><Icon icon={Tick02Icon} className="mt-px size-4 shrink-0 text-primary" />{note}</li>
+              ))}
+            </ul>
+          ) : <p>No release notes were included.</p>}
+          {(manual || active) && (
+            <p className="border-t">
+              {manual ? "Opens the Mac installer download page." : "Restarting will interrupt playback."}
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -186,6 +245,7 @@ function Sidebar({
   const live = status.live && !(state.status === "connected" && !state.playing);
   const [copied, setCopied] = useState(false);
   const track = state.status === "connected" ? state.track : null;
+  const canPause = state.playing || (state.source === "radio" && state.radio.status === "buffering");
 
   return (
     <aside className="sidebar-surface flex w-56 shrink-0 flex-col">
@@ -194,7 +254,7 @@ function Sidebar({
 
       <div className="px-4 pb-4">
         <div className="flex items-center gap-3">
-          <img src={appIcon} alt="" className="size-10 drop-shadow-sm" />
+          <img className="speaker-mark" src={appIcon} alt="Office Speaker" />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-semibold tracking-tight">{state.settings.name}</p>
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -208,43 +268,53 @@ function Sidebar({
         </div>
       </div>
 
-      <nav className="flex flex-col gap-0.5 px-2.5">
+      <nav className="flex flex-col gap-1 px-3">
         <NavItem icon={Speaker01Icon} label="Now Playing" active={page === "player"} onClick={() => onNavigate("player")} />
         <NavItem icon={Radio01Icon} label="Radio" active={page === "radio"} onClick={() => onNavigate("radio")} />
         <NavItem icon={Settings02Icon} label="Settings" active={page === "settings"} onClick={() => onNavigate("settings")} />
       </nav>
 
+      {state.radio.recent.length > 0 && (
+        <section className="recent-stations">
+          <h2>Recently played</h2>
+          {state.radio.recent.map(station => (
+            <button key={station.id} type="button" title={station.name}
+              onClick={() => window.speaker.radioPlay(station)}>
+              <StationIcon station={station} className="size-8" />
+              <span className="truncate">{station.name}</span>
+              {isActive(state.radio, station) && <Equalizer playing />}
+            </button>
+          ))}
+        </section>
+      )}
       <div className="flex-1" />
 
       {track && page !== "player" && (
-        <button
-          type="button"
-          onClick={() => onNavigate("player")}
-          className="mx-2.5 mb-2 flex items-center gap-2.5 rounded-xl p-2 text-left transition-colors hover:bg-foreground/5"
-        >
-          {track.cover ? (
-            <img src={track.cover} alt="" className="size-9 shrink-0 rounded-md object-cover shadow-sm" />
-          ) : (
-            <span className="grid size-9 shrink-0 place-items-center rounded-md bg-foreground/10">
-              <Icon icon={MusicNote03Icon} className="size-4 text-muted-foreground" />
+        <div className="mini-player">
+          <button type="button" aria-label={`Now Playing: ${track.title}`} onClick={() => onNavigate("player")}
+            className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+            {state.source === "radio" && state.radio.station ? (
+              <StationIcon key={state.radio.station.id} station={state.radio.station} className="size-9" />
+            ) : track.cover ? (
+              <img src={track.cover} alt="" className="size-9 shrink-0 rounded-md object-cover" />
+            ) : (
+              <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted">
+                <Icon icon={MusicNote03Icon} className="size-4 text-muted-foreground" />
+              </span>
+            )}
+            <span className="min-w-0">
+              <span className="block truncate text-xs font-semibold">{track.title}</span>
+              <span className="block truncate text-[11px] text-muted-foreground">{track.artist}</span>
             </span>
-          )}
-          <span className="min-w-0">
-            <span className="block truncate text-xs font-medium">{track.title}</span>
-            <span className="block truncate text-[11px] text-muted-foreground">{track.artist}</span>
-          </span>
-        </button>
+          </button>
+          <button type="button" className="grid size-8 place-items-center rounded-full hover:bg-muted"
+            aria-label={canPause ? "Pause" : "Play"} onClick={() => window.speaker.command(canPause ? "pause" : "play")}>
+            <Icon icon={canPause ? PauseIcon : PlayIcon} className="size-4" />
+          </button>
+        </div>
       )}
 
-      {(state.update.status === "ready" || state.update.status === "available") && (
-        <button
-          type="button"
-          onClick={() => onNavigate("settings")}
-          className="mx-2.5 mb-2 rounded-lg bg-primary/10 px-2.5 py-1.5 text-left text-xs font-medium text-primary transition-colors hover:bg-primary/15"
-        >
-          Version {state.update.version} is ready
-        </button>
-      )}
+      <SidebarUpdate update={state.update} active={canPause} />
 
       <div className="flex items-center justify-between border-t border-foreground/8 px-4 py-2.5 text-[11px] text-muted-foreground">
         <span>Version {state.version}</span>
@@ -294,27 +364,22 @@ function Setup({ state }: { state: SpeakerState }) {
   };
 
   return (
-    <div className="flex h-screen overflow-hidden">
-      <aside className="drag-region relative flex w-[42%] shrink-0 flex-col justify-between overflow-hidden bg-linear-to-br from-[oklch(0.62_0.12_168)] to-[oklch(0.36_0.08_175)] px-10 pt-20 pb-10 text-white">
-        <div className="pointer-events-none absolute -top-32 -right-32 size-96 rounded-full bg-white/10 blur-3xl" />
-        <div className="relative">
-          <img src={appIcon} alt="" className="size-16 drop-shadow-lg" />
-          <h1 className="mt-6 font-heading text-[28px] leading-[1.15] font-semibold tracking-tight">
-            Turn this computer into a speaker anyone can play to.
-          </h1>
-        </div>
+    <div className="studio onboarding flex h-screen overflow-hidden">
+      <aside className="setup-art drag-region">
+        <h1 className="flex items-center gap-3"><img src={appIcon} alt="" className="size-11" />Office Speaker</h1>
+        <SoundField />
         <ul className="relative flex flex-col gap-4">
-          <Benefit icon={SmartPhone01Icon}>People play from their own Spotify app. Nobody signs in here.</Benefit>
-          <Benefit icon={UserMultipleIcon}>Free and Premium accounts both work, and Jam does too.</Benefit>
-          <Benefit icon={Speaker01Icon}>Runs Spotify Soloist, Spotify's official player, kept up to date.</Benefit>
+          <Benefit icon={SmartPhone01Icon}>Play from your phone with Spotify or AirPlay.</Benefit>
+          <Benefit icon={UserMultipleIcon}>Share a Spotify Jam with the team.</Benefit>
+          <Benefit icon={Speaker01Icon}>Scan a QR code to choose a radio station.</Benefit>
         </ul>
       </aside>
 
-      <section className="flex min-w-0 flex-1 flex-col bg-background">
+      <section className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-background">
         <PaneHeader state={state} />
         <form onSubmit={submit} className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-8 pb-10">
           <h2 className="font-heading text-xl font-semibold tracking-tight">Set up this speaker</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Takes about a minute. You only do this once.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Give this room a name people will recognize.</p>
 
           <FieldGroup className="mt-7 gap-5">
             <Field>
@@ -386,21 +451,10 @@ function Setup({ state }: { state: SpeakerState }) {
 
 function Player({ state, onNavigate }: { state: SpeakerState; onNavigate: (page: Page) => void }) {
   const connected = state.status === "connected";
-  const cover = connected ? state.track?.cover : null;
+
   return (
     <div className="relative flex h-full flex-col overflow-hidden">
-      {cover && (
-        <>
-          <img
-            src={cover}
-            alt=""
-            aria-hidden
-            className="pointer-events-none absolute inset-0 size-full scale-125 object-cover opacity-50 blur-3xl saturate-150 dark:opacity-35"
-          />
-          <div className="pointer-events-none absolute inset-0 bg-linear-to-b from-background/20 via-background/60 to-background" />
-        </>
-      )}
-      <PaneHeader state={state} title={connected ? undefined : "Now Playing"} />
+      <PaneHeader state={state} title="Now Playing" />
       {state.message && (
         <div className="relative z-10 mx-6 flex items-start gap-2 rounded-xl border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
           <Icon icon={Alert02Icon} className="mt-0.5 size-4 shrink-0" />
@@ -412,62 +466,80 @@ function Player({ state, onNavigate }: { state: SpeakerState; onNavigate: (page:
   );
 }
 
+function SoundField({ compact = false }: { compact?: boolean }) {
+  const gradient = useId();
+  const lines = compact ? 15 : 52;
+  return (
+    <svg className="sound-field" aria-hidden="true" viewBox="0 0 800 210" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id={gradient}>
+          <stop stopColor="#68c9ea" stopOpacity="0" />
+          <stop offset=".23" stopColor="#4fb6d7" />
+          <stop offset=".5" stopColor="#768df2" />
+          <stop offset=".8" stopColor="#a48aeb" />
+          <stop offset="1" stopColor="#a48aeb" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <g fill="none" stroke={`url(#${gradient})`} strokeWidth={compact ? 3 : 0.85}>
+        {Array.from({length: lines}, (_, i) => {
+          const t = i / (lines - 1);
+          const bend = Math.sin(t * Math.PI);
+          return <path key={i} d={`M0 105 C110 105 140 ${177 - t*132} 245 ${152 - 140*t}
+            S${415 + 54*bend} ${-55 + t*316} 528 ${92 + 70*bend}
+            S700 ${130 - t*64} 800 105`} />;
+        })}
+      </g>
+    </svg>
+  );
+}
+
+function PhoneAccess({ qr, name }: { qr: string; name: string }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <button type="button" className="phone-access" aria-haspopup="dialog" aria-label="Enlarge QR code"
+        onClick={() => dialog.current?.showModal()}>
+        <img src={qr} alt="" />
+        <span>Scan to pick a station</span>
+      </button>
+      <dialog ref={dialog} className="phone-dialog" aria-labelledby="phone-name"
+        onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
+        <div>
+          <button type="button" aria-label="Close QR code" onClick={() => dialog.current?.close()}>
+            <Icon icon={Cancel01Icon} className="size-4" />
+          </button>
+          <h2 id="phone-name">{name}</h2>
+          <p>Join this Wi-Fi and scan to pick a station.</p>
+          <img src={qr} alt="QR code for the phone remote" />
+        </div>
+      </dialog>
+    </>
+  );
+}
+
 function Waiting({ state, onNavigate }: { state: SpeakerState; onNavigate: (page: Page) => void }) {
   const busy = state.status === "starting" || state.status === "expired";
-  const picks = [...state.radio.favorites, ...state.radio.recent]
-    .filter((station, index, all) => all.findIndex((s) => s.id === station.id) === index)
-    .slice(0, 4);
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 overflow-y-auto px-10 pb-10 text-center">
-      <div className="grid aspect-square h-[clamp(120px,26vh,220px)] shrink-0 place-items-center rounded-2xl border bg-muted/50 text-muted-foreground/50">
-        <Icon icon={busy ? Loading03Icon : Speaker01Icon} className={cn("size-12", busy && "animate-spin")} />
-      </div>
-      <div className="max-w-md">
-        <h2 className="font-heading text-2xl leading-tight font-semibold tracking-tight">
-          {busy ? "Starting…" : "Not playing"}
-        </h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          On a phone on this Wi-Fi, open Spotify, tap the devices icon, and pick{" "}
-          <span className="font-medium text-foreground">{state.settings.name}</span>.
-          {state.airplay.running && " On an iPhone you can also AirPlay to it from Apple Music or any app."}
-        </p>
-      </div>
-
-      <div className="flex w-full max-w-xl items-stretch gap-3 text-left">
-        <div className="flex min-w-0 flex-1 flex-col gap-3 rounded-2xl border bg-card p-4">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[13px] font-semibold">No Spotify or Apple Music?</p>
-            <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={() => onNavigate("radio")}>
-              Browse radio
-            </Button>
-          </div>
-          {picks.length ? (
-            <div className="grid grid-cols-2 gap-2">
-              {picks.map((station) => (
-                <button
-                  key={station.id}
-                  type="button"
-                  onClick={() => window.speaker.radioPlay(station)}
-                  className="flex min-w-0 items-center gap-2 rounded-lg border bg-background p-1.5 text-left transition-colors hover:bg-muted"
-                >
-                  <StationIcon station={station} className="size-8" />
-                  <span className="truncate text-xs font-medium">{station.name}</span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <Button variant="outline" className="justify-start" onClick={() => onNavigate("radio")}>
-              <Icon icon={Radio01Icon} />
-              Put on a radio station
-            </Button>
+    <div className="lounge">
+      <SoundField />
+      <div className="join">
+        <div>
+          <h2>{busy ? "Starting…" : state.status === "ready" ? "Ready to play" : statusLabel(state)}</h2>
+          <p>On the same Wi-Fi, select <strong>{state.settings.name}</strong> in Spotify’s device list.</p>
+          {(state.airplay.running || state.platform === "darwin") && (
+            <p>For AirPlay, select {state.airplay.running ? "this speaker" : "this Mac"} in Control Center.</p>
           )}
         </div>
-        {state.remote.qr && (
-          <div className="flex w-44 shrink-0 flex-col items-center gap-2 rounded-2xl border bg-card p-3 text-center">
-            <img src={state.remote.qr} alt="QR code for the phone page" className="size-24 rounded-md bg-white p-1" />
-            <p className="text-[11px] leading-snug text-muted-foreground">Scan to pick a station from your phone</p>
-          </div>
-        )}
+        {state.remote.qr && <PhoneAccess qr={state.remote.qr} name={state.settings.name} />}
+      </div>
+      <div className="quick-play">
+        <button className="browse" onClick={() => onNavigate("radio")}><Icon icon={Radio01Icon} />Browse radio</button>
+        {state.radio.favorites.slice(0, 3).map(station => (
+          <button key={station.id} title={station.name} onClick={() => window.speaker.radioPlay(station)}>
+            <StationIcon station={station} className="size-7" />
+            <span className="truncate">{station.name}</span>
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -541,35 +613,21 @@ function NowPlaying({ state }: { state: SpeakerState }) {
   const favorite = Boolean(station && state.radio.favorites.some((s) => s.id === station.id));
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-6 px-10 pb-12">
-      {radio && track?.cover ? (
-        <div className="grid aspect-square h-[clamp(160px,36vh,300px)] place-items-center rounded-2xl bg-white p-8 shadow-2xl ring-1 shadow-black/25 ring-black/10">
-          <img src={track.cover} alt="" className="max-h-full max-w-full object-contain" />
+    <div className="listening">
+      {track?.cover && <img src={track.cover} className="artwork-glow" alt="" aria-hidden="true" />}
+      <div className="album">
+        <div className="sleeve">
+          {radio && station ? <StationIcon key={station.id} station={station} className="size-full" /> :
+            track?.cover ? <img src={track.cover} alt="" /> : <SoundField />}
         </div>
-      ) : radio ? (
-        <div className="grid aspect-square h-[clamp(160px,36vh,300px)] place-items-center rounded-2xl bg-muted text-muted-foreground">
-          <Icon icon={Radio01Icon} className="size-14" />
-        </div>
-      ) : track?.cover ? (
-        <img
-          src={track.cover}
-          alt=""
-          className="aspect-square h-[clamp(160px,36vh,300px)] rounded-2xl object-cover shadow-2xl ring-1 shadow-black/35 ring-black/10"
-        />
-      ) : (
-        <div className="grid aspect-square h-[clamp(160px,36vh,300px)] place-items-center rounded-2xl bg-muted text-muted-foreground">
-          <Icon icon={MusicNote03Icon} className="size-14" />
-        </div>
-      )}
-
-      <div className="w-full max-w-md text-center">
+        <div className="song">
         <h2 className="line-clamp-2 font-heading text-2xl leading-tight font-semibold tracking-tight">
           {track?.title ?? "Nothing playing yet"}
         </h2>
         <p className="mt-1 truncate text-sm text-foreground/75">
           {[track?.artist, track?.album].filter(Boolean).join(" — ")}
         </p>
-        <p className="mt-2 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+        <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
           <Equalizer playing={state.playing} />
           <span className="truncate">
             {radio
@@ -587,14 +645,10 @@ function NowPlaying({ state }: { state: SpeakerState }) {
         </p>
       </div>
 
-      <div className="flex w-full max-w-md flex-col items-center gap-4">
-        {radio ? (
-          <span className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-destructive uppercase">
-            Live
-          </span>
-        ) : (
-          <Progress state={state} />
-        )}
+      </div>
+      <div className="transport">
+        {!radio && <Progress state={state} />}
+        <div className="transport-row">
         {radio && station ? (
           <div className="flex items-center gap-3">
             <Button
@@ -608,13 +662,13 @@ function NowPlaying({ state }: { state: SpeakerState }) {
             </Button>
             <Button
               size="icon-lg"
-              className="size-14 rounded-full bg-foreground text-background shadow-lg hover:bg-foreground/85"
+              className="size-12 rounded-full bg-foreground text-background hover:bg-foreground/85"
               aria-label={state.radio.status === "paused" ? "Play" : "Stop"}
               onClick={() => window.speaker.command(state.radio.status === "paused" ? "play" : "pause")}
             >
               <Icon icon={state.radio.status === "paused" ? PlayIcon : StopIcon} className="size-6" />
             </Button>
-            <span className="size-11" />
+
           </div>
         ) : (
         <div className="flex items-center gap-3">
@@ -623,7 +677,7 @@ function NowPlaying({ state }: { state: SpeakerState }) {
           </Button>
           <Button
             size="icon-lg"
-            className="size-14 rounded-full bg-foreground text-background shadow-lg hover:bg-foreground/85"
+            className="size-12 rounded-full bg-foreground text-background hover:bg-foreground/85"
             aria-label={state.playing ? "Pause" : "Play"}
             onClick={() => window.speaker.command(state.playing ? "pause" : "play")}
           >
@@ -653,13 +707,15 @@ function NowPlaying({ state }: { state: SpeakerState }) {
             }}
           />
           <Icon icon={VolumeHighIcon} className="size-4 shrink-0" />
+          <span className="w-7 text-xs tabular-nums">{volume}</span>
+        </div>
         </div>
       </div>
 
       <Button
         variant="ghost"
         size="sm"
-        className="absolute right-5 bottom-4 text-muted-foreground hover:text-destructive"
+        className="self-end text-muted-foreground hover:text-destructive"
         onClick={() => window.speaker.command("disconnect")}
       >
         <Icon icon={radio ? StopIcon : Unlink04Icon} />
@@ -673,40 +729,25 @@ function NowPlaying({ state }: { state: SpeakerState }) {
 
 const GENRES = ["Lofi", "Pop", "Hip Hop", "Rock", "Jazz", "Electronic", "Classical", "Country", "R&B", "Latin", "Indie", "Chill", "News"];
 
-function StationIcon({ station, className }: { station: Station; className?: string }) {
-  const [broken, setBroken] = useState(false);
-  if (!station.favicon || broken) {
-    return (
-      <span className={cn("grid shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground", className)}>
-        <Icon icon={Radio01Icon} className="size-1/2" />
-      </span>
-    );
-  }
-  return (
-    <span className={cn("grid shrink-0 place-items-center overflow-hidden rounded-lg bg-white p-1 ring-1 ring-black/5", className)}>
-      <img src={station.favicon} alt="" loading="lazy" className="max-h-full max-w-full object-contain" onError={() => setBroken(true)} />
-    </span>
-  );
-}
-
-function StationRow({ station, state }: { station: Station; state: SpeakerState }) {
-  const current = state.radio.station?.id === station.id;
+function StationRow({ station, state, number }: { station: Station; state: SpeakerState; number: number }) {
+  const current = isActive(state.radio, station);
   const favorite = state.radio.favorites.some((s) => s.id === station.id);
-  const details = [station.country, station.tags.slice(0, 3).join(", "), station.bitrate ? `${station.bitrate} kbps` : ""]
-    .filter(Boolean)
-    .join(" · ");
+  const tag = station.tags.find(tag => !/^\d+$/.test(tag) && tag.length < 18);
   return (
     <div
       className={cn(
-        "group flex items-center gap-3 px-3 py-2 transition-colors hover:bg-muted/60",
+        "station-row group flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-foreground/5 focus-within:bg-foreground/5",
         current && "bg-primary/5",
       )}
     >
       <button
         type="button"
-        className="flex min-w-0 flex-1 items-center gap-3 text-left outline-none"
+        aria-label={`${current ? "Stop" : "Play"} ${station.name}`}
+        title={station.name}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left focus-visible:ring-2 focus-visible:ring-primary"
         onClick={() => (current ? window.speaker.radioStop() : window.speaker.radioPlay(station))}
       >
+        <span className="w-5 shrink-0 text-center text-xs tabular-nums text-muted-foreground">{number}</span>
         <span className="relative">
           <StationIcon station={station} className="size-10" />
           <span
@@ -723,15 +764,22 @@ function StationRow({ station, state }: { station: Station; state: SpeakerState 
           </span>
         </span>
         <span className="min-w-0">
-          <span className={cn("block truncate text-[13px] font-medium", current && "text-primary")}>{station.name}</span>
-          <span className="block truncate text-xs text-muted-foreground">{details}</span>
+          <span className={cn("block truncate text-sm font-medium tracking-tight", current && "text-primary")}>{station.name}</span>
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground">{countryName(station)}</span>
+        </span>
+        <span className="ml-auto flex shrink-0 items-center gap-4">
+          {tag && <span className="station-tag">{tag}</span>}
+          <span className="quality" title={station.codec}>{station.bitrate ? `${station.bitrate} kbps` : station.codec}</span>
+          <span className="grid size-7 place-items-center rounded-full bg-foreground/6 text-foreground/80 group-hover:bg-primary group-hover:text-primary-foreground">
+            <Icon icon={current ? StopIcon : PlayIcon} className="size-3.5" />
+          </span>
         </span>
       </button>
       <Button
         variant="ghost"
         size="icon"
         className={cn(
-          "shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100",
+          "shrink-0 text-muted-foreground/75 hover:text-amber-500",
           favorite && "text-amber-500 opacity-100",
         )}
         aria-label={favorite ? "Remove from favorites" : "Add to favorites"}
@@ -743,122 +791,139 @@ function StationRow({ station, state }: { station: Station; state: SpeakerState 
   );
 }
 
-function StationList({ title, stations, state }: { title: string; stations: Station[]; state: SpeakerState }) {
-  if (!stations.length) return null;
+const RADIO_TABS = [
+  { name: "Discover", icon: Globe02Icon },
+  { name: "Local", icon: Location01Icon },
+  { name: "Favorites", icon: StarIcon },
+] as const;
+type RadioTab = typeof RADIO_TABS[number]["name"];
+type BrowseResult = Awaited<ReturnType<typeof window.speaker.radioBrowse>>;
+
+function RadioPage({ state }: { state: SpeakerState }) {
+  const [tab, setTab] = useState<RadioTab>("Discover");
+  const [query, setQuery] = useState("");
+  const [genre, setGenre] = useState("");
+  const [retry, setRetry] = useState(0);
+  const search = useRef<HTMLInputElement>(null);
+  const q = query.trim();
+
+  useEffect(() => {
+    function focusSearch(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        search.current?.select();
+      }
+    }
+    window.addEventListener("keydown", focusSearch);
+    return () => window.removeEventListener("keydown", focusSearch);
+  }, []);
+
+  function select(next: RadioTab, filter = "") {
+    setQuery("");
+    setTab(next);
+    setGenre(filter);
+  }
+
   return (
-    <section>
-      <h2 className="mb-2 px-1 text-[13px] font-semibold">{title}</h2>
-      <div className="divide-y overflow-hidden rounded-xl border bg-card">
-        {stations.map((station) => (
-          <StationRow key={station.id} station={station} state={state} />
-        ))}
+    <div className="radio-page flex min-h-0 flex-1 flex-col">
+      <header className={cn("drag-region flex h-18 shrink-0 items-center justify-between gap-4 px-8", state.platform === "win32" && "pr-38")}>
+        <h1 className="pane-heading">Radio</h1>
+        <div className="no-drag search-field relative w-72 max-w-[65%]">
+          <Icon icon={Search01Icon} className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input ref={search} type="search" aria-label="Search radio stations" value={query}
+            onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === "Escape") setQuery(""); }}
+            placeholder="Search stations" className="h-9 rounded-xl pl-9" spellCheck={false} />
+          {!query && <kbd>{state.platform === "darwin" ? "⌘ F" : "Ctrl F"}</kbd>}
+        </div>
+      </header>
+      <div className="radio-toolbar">
+        <div className="station-tabs segments" role="group" aria-label="Radio views">
+          {RADIO_TABS.map(({ name, icon }) => (
+            <button key={name} type="button" aria-pressed={!q && tab === name} onClick={() => select(name)}>
+              <Icon icon={icon} className="size-4" />{name}
+            </button>
+          ))}
+        </div>
+        <label className="genre-picker">
+          <Icon icon={FilterHorizontalIcon} className="size-4" />
+          {genre && !q ? genre : "All genres"}
+          <Icon icon={ArrowDown01Icon} className="size-3.5" />
+          <select aria-label="Browse by genre" value={q ? "" : genre} onChange={event => select("Discover", event.target.value)}>
+            <option value="">All genres</option>
+            {GENRES.map(name => <option key={name}>{name}</option>)}
+          </select>
+        </label>
       </div>
-    </section>
+      {/* A separate result pane per request keeps old results and scroll position out of the next view. */}
+      <RadioResults key={JSON.stringify([tab, genre, q, state.radio.location, retry])}
+        state={state} tab={tab} genre={genre} q={q} retry={() => setRetry(n => n + 1)} discover={() => select("Discover")} />
+    </div>
   );
 }
 
-function RadioPage({ state }: { state: SpeakerState }) {
-  const [query, setQuery] = useState("");
-  const [genre, setGenre] = useState<string | null>(null);
-  const [results, setResults] = useState<Station[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
+function RadioResults({ state, tab, genre, q, retry, discover }: {
+  state: SpeakerState; tab: RadioTab; genre: string; q: string; retry: () => void; discover: () => void;
+}) {
+  const favorites = !q && tab === "Favorites";
+  const local = !q && tab === "Local";
+  const [result, setResult] = useState<BrowseResult | null>(null);
   useEffect(() => {
+    if (favorites) return;
     let cancelled = false;
-    const q = query.trim();
-    const timer = setTimeout(
-      async () => {
-        setLoading(true);
-        const result = await window.speaker.radioBrowse(q ? { q } : genre ? { tag: genre.toLowerCase() } : {});
-        if (cancelled) return;
-        setResults(result.stations);
-        setError(result.ok ? "" : result.error ?? "");
-        setLoading(false);
-      },
-      q ? 350 : 0,
-    );
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [query, genre]);
+    const timer = setTimeout(async () => {
+      try {
+        const response = await window.speaker.radioBrowse(q ? { q } : local ? { local: true } : genre ? { tag: genre.toLowerCase() } : {});
+        if (!cancelled) setResult(response);
+      } catch {
+        if (!cancelled) setResult({ ok: false, error: "Couldn’t reach the radio directory.", stations: [] });
+      }
+    }, q ? 300 : 0);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [q, genre, favorites, local]);
 
-  const heading = query.trim() ? `Results for “${query.trim()}”` : genre ? genre : "Popular stations";
-  const browsing = !query.trim() && !genre;
-
+  const loading = !favorites && !result;
+  const stations = favorites ? state.radio.favorites : result?.stations ?? [];
+  const heading = q ? `Results for “${q}”` : favorites ? "Saved stations" : local ? "Nearby stations" : genre || "Popular stations";
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <PaneHeader state={state} title="Radio" />
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-2xl flex-col gap-6 px-8 pt-1 pb-10">
-          <div className="flex flex-col gap-3">
-            <div className="relative">
-              <Icon icon={Search01Icon} className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search 30,000+ stations"
-                className="h-9 pl-9"
-                spellCheck={false}
-              />
+    <>
+      {local && <LocalLocation radio={state.radio} area={result?.area || state.radio.area} loading={loading} />}
+      <div className="radio-results" aria-busy={loading}>
+        <div className="radio-content">
+          {loading ? (
+            <div className="radio-loading" role="status">
+              <span className="sr-only">Loading stations</span>
+              <div className="station-preview" />
+              {[1, 2, 3, 4].map(i => <div key={i} className="placeholder-row" />)}
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {GENRES.map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  onClick={() => {
-                    setQuery("");
-                    setGenre(genre === name ? null : name);
-                  }}
-                  className={cn(
-                    "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                    genre === name && !query.trim()
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "bg-card text-foreground/80 hover:bg-muted",
-                  )}
-                >
-                  {name}
-                </button>
-              ))}
+          ) : !stations.length ? (
+            <div className="empty-radio" role="status">
+              <Icon icon={result?.error ? Alert02Icon : favorites ? StarIcon : local ? Location01Icon : Search01Icon} className="size-7" />
+              <h2>{result?.error ? "Stations unavailable" : favorites ? "No favorites yet" : "No stations found"}</h2>
+              <p>{result?.error || (favorites ? "Star a station to keep it here." : local ?
+                "Choose Change location to try a nearby city, or browse all stations." : "Try another station name or genre.")}</p>
+              <Button variant="outline" size="sm" onClick={result?.error ? retry : discover}>
+                {result?.error ? "Try again" : "Discover stations"}
+              </Button>
             </div>
-          </div>
-
-          {browsing && <StationList title="Favorites" stations={state.radio.favorites} state={state} />}
-          {browsing && (
-            <StationList
-              title="Recently played"
-              stations={state.radio.recent.filter((r) => !state.radio.favorites.some((f) => f.id === r.id)).slice(0, 5)}
-              state={state}
-            />
+          ) : (
+            <>
+              <Tuner stations={stations} radio={state.radio} />
+              <section>
+                <h2 className="truncate">{heading}</h2>
+                <div className="-mx-2">
+                  {stations.map((station, index) => (
+                    <StationRow number={index + 1} key={station.id} station={station} state={state} />
+                  ))}
+                </div>
+              </section>
+              <p className="text-xs text-muted-foreground">
+                Stations from <ExternalLink href="https://www.radio-browser.info">Radio Browser</ExternalLink>
+              </p>
+            </>
           )}
-
-          <section>
-            <h2 className="mb-2 px-1 text-[13px] font-semibold">{heading}</h2>
-            {loading ? (
-              <div className="grid place-items-center rounded-xl border bg-card py-10 text-muted-foreground">
-                <Icon icon={Loading03Icon} className="size-5 animate-spin" />
-              </div>
-            ) : error ? (
-              <p className="rounded-xl border bg-card p-4 text-sm text-destructive">{error}</p>
-            ) : results.length ? (
-              <div className="divide-y overflow-hidden rounded-xl border bg-card">
-                {results.map((station) => (
-                  <StationRow key={station.id} station={station} state={state} />
-                ))}
-              </div>
-            ) : (
-              <p className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">No stations found.</p>
-            )}
-          </section>
-          <p className="px-1 text-xs text-muted-foreground">
-            Stations come from <ExternalLink href="https://www.radio-browser.info">Radio Browser</ExternalLink>, a free,
-            community-run directory.
-          </p>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -900,15 +965,20 @@ function Row({
 
 function AppUpdateSection({ state }: { state: SpeakerState }) {
   const { update } = state;
-  if (!update.supported) return null;
+  if (!update.supported) return (
+    <Section title="Office Speaker">
+      <Row label={`Version ${state.version}`} description={state.packaged ? "This format doesn’t support automatic updates." : "Updates are available in the installed app."} />
+    </Section>
+  );
   const description: Record<typeof update.status, string> = {
-    idle: "Checks for new versions automatically",
+    idle: "Checks for new versions every six hours",
     checking: "Checking…",
     downloading: `Downloading version ${update.version} (${update.percent}%)`,
-    ready: update.canInstall
+    installing: "Installing the update and restarting…",
+    ready: state.platform === "win32"
       ? `Version ${update.version} is ready. Restarting asks for admin approval.`
       : `Version ${update.version} is ready`,
-    available: `Version ${update.version} is available to download`,
+    available: `Version ${update.version} is available. Install the new Mac app from Releases.`,
     current: "You're on the latest version",
     error: update.error,
   };
@@ -925,11 +995,11 @@ function AppUpdateSection({ state }: { state: SpeakerState }) {
             type="button"
             variant="outline"
             size="sm"
-            disabled={update.status === "checking" || update.status === "downloading"}
+            disabled={["checking", "downloading", "installing"].includes(update.status)}
             onClick={() => window.speaker.appUpdateCheck()}
           >
             <Icon icon={Refresh01Icon} className={cn(update.status === "checking" && "animate-spin")} />
-            Check for updates
+            {update.status === "installing" ? "Installing…" : "Check for updates"}
           </Button>
         )}
       </Row>
@@ -937,7 +1007,108 @@ function AppUpdateSection({ state }: { state: SpeakerState }) {
   );
 }
 
-function Settings({ state }: { state: SpeakerState }) {
+function LocalLocation({ radio, area, loading }: { radio: SpeakerState["radio"]; area: string; loading: boolean }) {
+  const [editing, setEditing] = useState(false);
+  const change = useRef<HTMLButtonElement>(null);
+  function cancel() {
+    setEditing(false);
+    requestAnimationFrame(() => change.current?.focus());
+  }
+  return (
+    <section className="local-location" aria-label="Local radio location">
+      <div className="flex items-center gap-3">
+        <Icon icon={Location01Icon} className="size-5 shrink-0 text-primary" />
+        <div className="min-w-0 flex-1" aria-live="polite">
+          <div className="truncate text-sm font-semibold" title={area}>
+            {area || (loading ? "Finding your location…" : "Location unavailable")}
+          </div>
+          <div className="truncate text-xs text-muted-foreground">
+            {radio.location ? `Manual · ${radio.location}` : "Automatic · Based on the speaker’s IP"}
+            {area && " · 50 km radius"}
+          </div>
+        </div>
+        {!editing && <Button ref={change} type="button" size="sm" variant="outline" onClick={() => setEditing(true)}>
+          Change location
+        </Button>}
+      </div>
+      {editing && (
+        <div className="mt-3">
+          <LocationForm radio={radio} onCancel={cancel} />
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground"><LocationNote /></p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function LocationNote() {
+  return (
+    <>
+      This changes the station list on this speaker and its phone page. Automatic uses GeoJS.
+      City and ZIP searches use Nominatim (©{" "}
+      <ExternalLink href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</ExternalLink>).
+    </>
+  );
+}
+
+function LocationForm({ radio, onCancel }: { radio: SpeakerState["radio"]; onCancel?: () => void }) {
+  const [input, setInput] = useState(radio.location);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const changed = input.trim() !== radio.location;
+
+  async function save(value: string) {
+    setSaving(true);
+    setError("");
+    try {
+      const result = await window.speaker.setRadioLocation(value);
+      if (result.ok) setInput(value);
+      else setError(result.error);
+    } catch {
+      setError("Couldn’t save the location. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form className="space-y-3" onSubmit={event => {
+      event.preventDefault();
+      if (!saving && changed && input.trim()) void save(input.trim());
+    }} onKeyDown={event => {
+      if (event.key === "Escape" && !saving) onCancel?.();
+    }}>
+      <div className="flex items-center gap-2">
+        <Input aria-label="City and state, or US ZIP" value={input} disabled={saving} maxLength={100}
+          autoFocus={Boolean(onCancel)} onFocus={event => event.target.select()}
+          placeholder="City and state, or US ZIP" onChange={event => { setInput(event.target.value); setError(""); }} />
+        {onCancel && <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={onCancel}>Cancel</Button>}
+        <Button size="sm" type="submit" disabled={saving || !changed || !input.trim()}>
+          {saving ? "Saving…" : "Save"}
+        </Button>
+      </div>
+      {radio.location && (
+        <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => save("")}>
+          Use automatic location
+        </Button>
+      )}
+      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+    </form>
+  );
+}
+
+function LocationSettings({ radio }: { radio: SpeakerState["radio"] }) {
+  return (
+    <Section title="Local radio" footer={<LocationNote />}>
+      <div className="space-y-3 p-4">
+        <p className="text-sm font-medium">{radio.location ? radio.area : radio.area ? `Automatic · ${radio.area}` : "Automatic location"}</p>
+        <LocationForm radio={radio} />
+      </div>
+    </Section>
+  );
+}
+
+function Settings({ state, group, setGroup }: { state: SpeakerState; group: string; setGroup: (name: string) => void }) {
   const [name, setName] = useState(state.settings.name);
   const [savingName, setSavingName] = useState(false);
   const [editingKey, setEditingKey] = useState(false);
@@ -981,6 +1152,8 @@ function Settings({ state }: { state: SpeakerState }) {
     setKeyNote(result.ok ? "Key replaced. The speaker restarted with it." : result.error);
   };
 
+  const settingsScroll = useRef<HTMLDivElement>(null);
+  useEffect(() => { settingsScroll.current?.scrollTo(0, 0); }, [group]);
   const { soloist } = state;
   const daysLeft = soloist.daysLeft === null ? null : Math.max(soloist.daysLeft, 0);
   const expiresSoon = daysLeft !== null && daysLeft <= 14;
@@ -988,8 +1161,15 @@ function Settings({ state }: { state: SpeakerState }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PaneHeader state={state} title="Settings" />
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-xl flex-col gap-7 px-8 pt-2 pb-10">
+      <div className="settings-nav"><div className="segments" role="group" aria-label="Settings sections">
+        {["General", "Connections", "Maintenance"].map(name => (
+          <button type="button" key={name} aria-pressed={group === name} onClick={() => setGroup(name)}>
+            {name}
+          </button>
+        ))}
+      </div></div>
+      <div className="preferences" ref={settingsScroll}>
+        <div hidden={group !== "General"}>
           <Section title="Speaker" footer="Renaming restarts the speaker, which disconnects whoever is playing.">
             <form onSubmit={saveName}>
               <Row label="Name in Spotify" htmlFor="speaker-name">
@@ -1027,7 +1207,10 @@ function Settings({ state }: { state: SpeakerState }) {
             </Row>
           </Section>
 
-          <AppUpdateSection state={state} />
+          <LocationSettings radio={state.radio} />
+
+        </div>
+        <div hidden={group !== "Connections"}>
 
           <Section
             title="AirPlay"
@@ -1086,6 +1269,9 @@ function Settings({ state }: { state: SpeakerState }) {
             )}
           </Section>
 
+        </div>
+        <div hidden={group !== "Maintenance"}>
+          <AppUpdateSection state={state} />
           <Section
             title="Spotify Soloist"
             footer={

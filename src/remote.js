@@ -19,7 +19,7 @@ class RemoteServer {
   /**
    * @param {{
    *   state: () => object,
-   *   search: (query: { q?: string, tag?: string }) => Promise<object[]>,
+   *   search: (query: { q?: string, tag?: string, local?: boolean }) => Promise<{ stations: object[], area?: string }>,
    *   play: (stationId: string) => Promise<{ ok: boolean, error?: string }>,
    *   stop: () => void,
    *   stream: (res: http.ServerResponse) => void,
@@ -90,10 +90,17 @@ class RemoteServer {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-store",
         "Content-Security-Policy":
-          "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https: data:; connect-src 'self'",
+          "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'",
       });
       fs.createReadStream(PAGE).pipe(res);
       return;
+    }
+
+    if (req.method === "GET" && ["/icon.png", "/favicon.svg"].includes(url.pathname)) {
+      const svg = url.pathname === "/favicon.svg";
+      const icon = await fs.promises.readFile(path.join(__dirname, "..", "assets", svg ? "favicon.svg" : "icon-256.png"));
+      res.writeHead(200, { "Content-Type": svg ? "image/svg+xml" : "image/png", "Cache-Control": "no-cache" });
+      return res.end(icon);
     }
 
     if (req.method === "GET" && url.pathname === "/api/state") {
@@ -103,7 +110,14 @@ class RemoteServer {
     if (req.method === "GET" && url.pathname === "/api/radio") {
       const q = url.searchParams.get("q")?.slice(0, 80) || undefined;
       const tag = url.searchParams.get("tag")?.slice(0, 40) || undefined;
-      return json(res, 200, { stations: await this.handlers.search({ q, tag }) });
+      const local = url.searchParams.get("local") === "1";
+      try {
+        return json(res, 200, await this.handlers.search({ q, tag, local }));
+      } catch {
+        return json(res, 502, { error: local
+          ? "Couldn't load local stations. Check the location in desktop Settings or try again."
+          : "Couldn't load stations." });
+      }
     }
 
     if (req.method === "POST" && url.pathname === "/api/radio/play") {

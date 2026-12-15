@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld("speaker", {
   appUpdateCheck: () => ipcRenderer.invoke("app-update-check"),
   appUpdateInstall: () => ipcRenderer.invoke("app-update-install"),
   openAirPlaySettings: () => ipcRenderer.invoke("open-airplay-settings"),
+  setRadioLocation: (input) => ipcRenderer.invoke("radio-location", input),
   radioBrowse: (query) => ipcRenderer.invoke("radio-browse", query),
   radioPlay: (station) => ipcRenderer.invoke("radio-play", station),
   radioStop: () => ipcRenderer.invoke("radio-stop"),

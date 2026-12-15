@@ -1,6 +1,8 @@
 # Office Speaker
 
-Turns a Mac or Windows computer into a speaker anyone in the office can play to. Pair a Bluetooth speaker with the computer, run Office Speaker, and people play from their own phones:
+![Office Speaker](renderer/src/app-icon.png)
+
+Turns a Mac, Windows or Linux computer into a speaker anyone in the office can play to. Pair a Bluetooth speaker with the computer, run Office Speaker, and people play from their own phones:
 
 - **Spotify:** pick the speaker in Spotify's devices list. Nobody signs in on the computer, and Free and Premium accounts both work.
 - **AirPlay:** play from Apple Music or any app on an iPhone, iPad or Mac.
@@ -8,7 +10,7 @@ Turns a Mac or Windows computer into a speaker anyone in the office can play to.
 
 Whoever plays last takes over, like a normal speaker.
 
-**[Download the latest release](https://github.com/JuanQuenga/office-speaker/releases/latest)** for Apple Silicon Macs (`.dmg`) or Windows (`.exe`).
+**[Download the latest release](https://github.com/JuanQuenga/office-speaker/releases/latest)** for Apple Silicon Macs (`.dmg`), Windows (`.exe`) or Linux x64 (`.AppImage`).
 
 For Spotify it runs [Spotify Soloist](https://developer.spotify.com/documentation/soloist), Spotify's official headless player, wrapped in a menu bar / tray app. (Version 0.1 used librespot, which stopped working for Spotify accounts created after late 2024.)
 
@@ -35,6 +37,10 @@ People with an iPhone, iPad or Mac can AirPlay to the speaker too, from Apple Mu
 
 People without Spotify or Apple Music can put on internet radio. The **Radio** page searches about 30,000 stations from [Radio Browser](https://www.radio-browser.info), a free, community-run directory, and has genre shortcuts, favorites and recently played. When a station sends song titles (ICY metadata), they show as now playing.
 
+Choose **Radio → Local** on either screen to find streams listed within 50 km (31 miles) of the speaker. Results include internet-only stations. Some AM/FM stations lack directory coordinates or a compatible stream.
+
+Each installation defaults to automatic location. Opening Local from either screen asks [GeoJS](https://www.geojs.io/) for the speaker network’s approximate city using its public IP. The app caches the result in memory for an hour. For a VPN or an incorrect city, choose **Radio → Local → Change location** or **Settings → General → Local radio** on the desktop. Saving a city and region or a five-digit US ZIP sends it to [Nominatim](https://nominatim.openstreetmap.org/) (© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)). The saved override bypasses IP lookup until you select **Use automatic location**. Local searches send rounded coordinates to Radio Browser. Phones see the area name and station list.
+
 The **phone page** is a small web page the app serves on the office network. The idle screen and Settings show a QR code for it. Anyone on the Wi-Fi can open it, with no app to install, to see what's playing and pick a station. It only offers stations from the directory, so it can't make the speaker fetch arbitrary URLs. You can turn it off in Settings.
 
 Radio, Spotify and AirPlay follow one rule: whoever plays last takes over.
@@ -52,7 +58,7 @@ Whoever picks the speaker last takes over, like a normal Connect speaker. People
 
 ### Requirements and limits
 
-- **Apple Silicon Mac (macOS 13+) or x86_64 Windows.** Those are the desktop platforms Soloist supports. Intel Macs aren't supported.
+- **Apple Silicon Mac (macOS 13+), x86_64 Windows or x86_64 Linux.** Intel Macs aren't supported.
 - **A Soloist API key.** It is created once by someone with Premium and stored encrypted on the computer.
 - **Same network.** Discovery uses mDNS/Bonjour. Wi-Fi with client isolation or blocked multicast hides the speaker, as it would a Sonos.
 - **Soloist updates.** Each Soloist build works for 90 days. Office Speaker checks Spotify's servers twice a day and swaps in new builds between songs. If Spotify stops publishing builds, the speaker stops working when the last build expires, and the app warns 14 days ahead.
@@ -62,20 +68,28 @@ Whoever picks the speaker last takes over, like a normal Connect speaker. People
 
 ## Installing builds
 
-Download the `.dmg` (Apple Silicon Mac) or `.exe` (Windows) from [Releases](https://github.com/JuanQuenga/office-speaker/releases). GitHub Actions builds both on every push and attaches them to a release when a `v*` tag is pushed. The builds aren't code-signed yet:
-
-- **macOS:** open the app, dismiss the warning, then go to System Settings → Privacy & Security → **Open Anyway**. Allow **Local Network** access when asked.
-- **Windows:** SmartScreen shows "Windows protected your PC". Click **More info** → **Run anyway**. The installer asks for admin rights so it can add firewall rules.
+Download the installer for your platform from [Releases](https://github.com/JuanQuenga/office-speaker/releases). On macOS, move Office Speaker into Applications and allow local network access. The Windows installer requires administrator approval. On Linux, make the AppImage executable and keep it in a directory you can write to.
 
 ## Updates
 
-- **Windows:** new versions download in the background, then **Settings → Restart to update** installs them. Installing asks for admin approval, so it never restarts on its own.
-- **macOS:** builds aren't signed, so they can't update themselves. The app tells you when a new version is out and links to the download.
+Installed copies check GitHub Releases 30 seconds after launch and every six hours. Open **Settings → Maintenance → Office Speaker** for a manual check. Windows, Linux AppImages and Developer ID signed Mac releases download updates in the background. Hover over the update button at the bottom left or focus it with Tab to see what’s new. Click **Restart to update** when the room is idle. Restarting interrupts playback. Windows may ask for administrator approval. No update is installed on ordinary quit.
+
+Earlier ad-hoc Mac builds open the release page. Install the first signed build manually to enable future in-app updates. Development previews never install updates. Spotify Soloist has its own independent update process.
+
+### Publishing a release
+
+Refresh the short bullets in `build/release-notes.md` for the sidebar and GitHub release page. Bump the package version and lockfile together and push a matching `vX.Y.Z` tag. CI builds the installers and publishes them with the update feeds after the Linux download and Windows installation tests pass. Keep the generated filenames and manifests together.
+
+For signed Mac releases configure repository secrets `CSC_LINK` (base64 Developer ID Application certificate and private key in PKCS#12 format), `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`. Only tag builds use those secrets. CI verifies the signature and notarization before publishing the Mac ZIP and `latest-mac.yml`. Without a certificate it publishes only the ad-hoc DMG for Mac. Keep the signing identity consistent between releases.
+
+### Brand assets
+
+The master is `assets/office-speaker.png`. Run `bash build/icons.sh` with ImageMagick to regenerate desktop, installer and tray sizes.
 
 ## Privacy and network
 
 - **Listening on the network:** Office Speaker listens on the local network for Spotify Connect (through Soloist), AirPlay (Windows, port 5000 when free), and the phone page (port 7979 when free). You can turn off AirPlay and the phone page in Settings.
-- **Outbound connections:** it only talks to Spotify (Soloist downloads and updates), Radio Browser (station search), the radio stations you play, and GitHub (app updates).
+- **Outbound connections:** it only talks to Spotify (Soloist downloads and updates), GeoJS and Nominatim (Local Radio), Radio Browser (station search), the radio stations you play, and GitHub (app updates).
 - **The Soloist API key:** stored encrypted with the OS keychain. It's passed to Soloist on its command line, because that's the only way Soloist accepts it ([spotify/soloist#12](https://github.com/spotify/soloist/issues/12)). That means other users on the same computer could see it in a process list.
 - **Nothing else leaves the computer:** no analytics, telemetry or accounts.
 

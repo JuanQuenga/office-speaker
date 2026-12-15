@@ -67,6 +67,12 @@ class RadioDirectory {
     return stations;
   }
 
+  nearby({ latitude, longitude }) {
+    return this.stations("/stations/search", {
+      geo_lat: latitude, geo_long: longitude, geo_distance: 50000,
+    });
+  }
+
   popular() {
     return this.stations("/stations/search", {});
   }

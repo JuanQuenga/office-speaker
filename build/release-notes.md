@@ -1,0 +1,3 @@
+- Change your location in Local Radio.
+- Keep your place when switching tabs.
+- Install updates from the sidebar.
