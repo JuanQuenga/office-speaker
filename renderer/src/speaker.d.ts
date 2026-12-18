@@ -19,6 +19,7 @@ export interface Station {
   tags: string[];
   codec: string;
   bitrate: number;
+  distanceKm?: number;
 }
 
 export interface Track {
@@ -39,7 +40,7 @@ export interface SpeakerState {
   volume: number | null;
   position: { ms: number; at: number; speed: number } | null;
   settings: { name: string; volume: number; openAtLogin: boolean };
-  soloist: { version: string | null; buildDate: string | null; daysLeft: number | null };
+  soloist: { failedTrack: string | null; version: string | null; buildDate: string | null; daysLeft: number | null };
   hasApiKey: boolean;
   spotifyDeferred: boolean;
   update: {
@@ -74,7 +75,7 @@ declare global {
     speaker: {
       getState(): Promise<SpeakerState>;
       onState(callback: (state: SpeakerState) => void): () => void;
-      command(command: "play" | "pause" | "next" | "prev" | "disconnect"): Promise<void>;
+      command(command: "retry" | "play" | "pause" | "next" | "prev" | "disconnect"): Promise<void>;
       setVolume(percent: number): Promise<void>;
       seek(ms: number): Promise<void>;
       skipSpotify(name: string): Promise<Result>;

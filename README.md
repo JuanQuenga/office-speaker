@@ -21,11 +21,11 @@ Use the computer’s speakers, plug in a sound system, or pair a Bluetooth speak
 
 ## Installing builds
 
-| Platform | Download v0.5.1 | Installation |
+| Platform | Download v0.5.2 | Installation |
 | --- | --- | --- |
-| Apple silicon · macOS 13+ | [Mac disk image](https://github.com/JuanQuenga/office-speaker/releases/download/v0.5.1/Office-Speaker-0.5.1-arm64.dmg) | Signed with Developer ID and notarized by Apple. Drag Office Speaker to Applications, open it and allow local network access. |
-| Windows · x64 | [Windows installer](https://github.com/JuanQuenga/office-speaker/releases/download/v0.5.1/Office-Speaker-Setup-0.5.1.exe) | Requires administrator approval. The installer is unsigned, so Windows may show an unknown publisher warning. |
-| Linux · x64 | [Linux AppImage](https://github.com/JuanQuenga/office-speaker/releases/download/v0.5.1/Office-Speaker-0.5.1-x86_64.AppImage) | Make the AppImage executable and keep it in a folder you can write to. |
+| Apple silicon · macOS 13+ | [Mac disk image](https://github.com/JuanQuenga/office-speaker/releases/download/v0.5.2/Office-Speaker-0.5.2-arm64.dmg) | Signed with Developer ID and notarized by Apple. Drag Office Speaker to Applications, open it and allow local network access. |
+| Windows · x64 | [Windows installer](https://github.com/JuanQuenga/office-speaker/releases/download/v0.5.2/Office-Speaker-Setup-0.5.2.exe) | Requires administrator approval. The installer is unsigned, so Windows may show an unknown publisher warning. |
+| Linux · x64 | [Linux AppImage](https://github.com/JuanQuenga/office-speaker/releases/download/v0.5.2/Office-Speaker-0.5.2-x86_64.AppImage) | Make the AppImage executable and keep it in a folder you can write to. |
 
 **Upgrading from Mac v0.5.0?** Quit Office Speaker and replace the old app in Applications once. The signed version can download future updates in the background.
 
@@ -56,7 +56,7 @@ Screenshots use sample tracks and stations.
 
 Office Speaker uses [Spotify Soloist](https://developer.spotify.com/personal/documentation/soloist). With Spotify Premium, open the [developer dashboard](https://developer.spotify.com/dashboard), generate your personal **Spotify Soloist API Key** and enter it in **Settings → Spotify**. Approve the download to install Soloist directly from Spotify. Keep your key private.
 
-Once configured, select the speaker from your Spotify app’s device list. Use Spotify Jam to queue songs together. **Disconnect listener** signs the current listener out. The app clears the listening session on restart.
+Once configured, select the speaker from your Spotify app’s device list. Use Spotify Jam to queue songs together. If selected songs keep skipping, choose **Disconnect listener** in Office Speaker, then select the speaker again in Spotify. Disconnecting signs the listener out and clears Soloist’s playback cache while keeping the speaker identity and API key. An ordinary app restart clears the session and retains the cache.
 
 Soloist builds expire after 90 days. Office Speaker checks for replacements twice a day and normally installs them between songs. Spotify playback requires a current build. Radio and AirPlay work independently.
 

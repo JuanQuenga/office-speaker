@@ -46,10 +46,17 @@ test("nearby applies distance and normal playback filters", async () => {
     assert.equal(params.geo_lat, "42.33");
     assert.equal(params.geo_long, "-83.05");
     const row = { stationuuid: "1", name: "Test FM", url: "https://example.com/live", codec: "MP3" };
-    return [row, row, { ...row, name: "Unsupported", hls: 1 }];
+    return [
+      row, { ...row, geo_lat: 42.53, geo_long: -83.05 },
+      { ...row, geo_lat: 42.43, geo_long: -83.05 },
+      { ...row, name: "Closest", geo_lat: "42.33", geo_long: "-83.05" },
+      { ...row, name: "Too far", geo_lat: 43, geo_long: -83.05 },
+      { ...row, name: "Unsupported", geo_lat: 42.33, geo_long: -83.05, hls: 1 },
+    ];
   };
   const stations = await directory.nearby({ latitude: "42.33", longitude: "-83.05" });
-  assert.deepEqual(stations.map((s) => s.name), ["Test FM"]);
+  assert.deepEqual(stations.map((s) => s.name), ["Closest", "Test FM"]);
+  assert.deepEqual(stations.map(s => s.distanceKm), [0, 11.1]);
 });
 
 test("phone requests use the speaker location and cannot supply coordinates", async (t) => {

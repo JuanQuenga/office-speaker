@@ -27,6 +27,8 @@ const { RadioLocation } = require("./location");
 const { RadioDirectory, cleanStation, relayStream } = require("./radio");
 const { RemoteServer } = require("./remote");
 const { SoloistInstall, defaultRoot, netFetch, unsupportedReason } = require("./soloist");
+const { SpotifyDiagnostics } = require("./spotify-diagnostics");
+const { SpotifyPlayback } = require("./spotify-playback");
 const { AppUpdater } = require("./updater");
 
 const isMac = process.platform === "darwin";
@@ -169,6 +171,7 @@ function publicState() {
     settings: { name: settings.name, volume: settings.volume, openAtLogin: getOpenAtLogin() },
     soloist: {
       version: meta?.version ?? null,
+      failedTrack: playback.failed?.title ?? null,
       buildDate: meta?.buildDate ?? null,
       daysLeft: install?.daysLeft() ?? null,
     },
@@ -191,6 +194,7 @@ function update(patch) {
 // ---------------------------------------------------------------- logs
 
 const engineLog = [];
+const diagnostics = new SpotifyDiagnostics();
 let logStream = null;
 
 /** Also keeps a log file in the app's data folder, so problems can be diagnosed after a crash. */
@@ -225,22 +229,9 @@ let engine = null;
 let socket = null;
 let restartTimer = null;
 let restartDelay = 2000;
-let signOutOnStart = true; // nobody stays signed in across app launches
+let signOutOnStart = { clearCache: false }; // nobody stays signed in across app launches
 
-function trackFromItem(item) {
-  if (!item) return null;
-  const d = item.decorations ?? {};
-  const covers = d.visual_identity?.cover ?? [];
-  const cover =
-    covers.find((c) => c.size === "large") ?? covers.find((c) => c.size === "default") ?? covers[0];
-  return {
-    title: d.identity?.name ?? "Unknown",
-    artist: (d.creators ?? []).map((c) => c.entity?.decorations?.identity?.name).filter(Boolean).join(", "),
-    album: d.parent?.entity?.decorations?.identity?.name ?? "",
-    cover: cover?.url ?? null,
-    durationMs: d.playback?.duration_ms ?? 0,
-  };
-}
+const playback = new SpotifyPlayback(sendSoloist, (track) => update(track ? { track } : {}));
 
 function positionFrom(position) {
   if (!position || typeof position.position_ms !== "number") return null;
@@ -252,6 +243,7 @@ function contextName(context) {
 }
 
 function handleSoloistEvent(event, { snapshot = false } = {}) {
+  diagnostics.event(event);
   // Someone started Spotify while AirPlay or radio was playing: Spotify wins.
   // The snapshot Soloist sends when the control socket (re)connects describes
   // existing state, not a new choice, so it doesn't count as a takeover.
@@ -262,6 +254,10 @@ function handleSoloistEvent(event, { snapshot = false } = {}) {
   if (spotifyPlaying && airplayState.active) airplay?.disconnect();
   if (spotifyPlaying && radioState.active) stopRadio();
 
+  if ((event.type === "auth_state" && !event.logged_in) ||
+      (["auth_state", "device_changed", "playback_state"].includes(event.type) && !event.is_active)) {
+    playback.reset();
+  }
   switch (event.type) {
     case "auth_state":
       if (!event.logged_in) {
@@ -274,7 +270,7 @@ function handleSoloistEvent(event, { snapshot = false } = {}) {
       update({
         status: event.is_active ? "connected" : "ready",
         playing: event.status === "playing" || event.status === "buffering",
-        track: trackFromItem(event.item),
+        track: event.is_active ? playback.track(event.item) : null,
         context: contextName(event.context),
         volume: event.volume ?? state.volume,
         position: positionFrom(event.position),
@@ -285,7 +281,7 @@ function handleSoloistEvent(event, { snapshot = false } = {}) {
       update({ playing: event.status === "playing" || event.status === "buffering" });
       break;
     case "track_changed":
-      update({ track: trackFromItem(event.item) });
+      update({ track: playback.track(event.item) });
       break;
     case "position_sync":
       update({ position: positionFrom(event.position) });
@@ -331,6 +327,7 @@ function connectSocket(child) {
       }
     });
     ws.addEventListener("message", (message) => {
+      if (engine !== child || socket !== ws) return;
       let event;
       try {
         event = JSON.parse(String(message.data));
@@ -353,6 +350,9 @@ function connectSocket(child) {
 function sendSoloist(command, fields = {}) {
   if (socket?.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify({ type: "command", command, ...fields }));
+    if (["play", "pause", "skip_next", "skip_prev", "set_shuffle"].includes(command)) {
+      diagnostics.add(`Office Speaker sent ${command}${fields.uri ? " by URI" : ""}`);
+    }
     return true;
   }
   return false;
@@ -400,8 +400,15 @@ async function startEngineNow() {
   // playing on its own and lock its files.
   await install.killStale().catch((error) => log(`couldn't stop an old Soloist: ${error.message}`));
   if (signOutOnStart) {
-    signOutOnStart = false;
-    await install.resetSession().catch((error) => log(`session reset failed: ${error.message}`));
+    const reset = signOutOnStart;
+    signOutOnStart = null;
+    try {
+      await install.resetSession(reset);
+      if (reset.clearCache) diagnostics.add("Spotify session and cache cleared");
+    } catch (error) {
+      log(`session reset failed: ${error.message}`);
+      if (reset.clearCache) update({ message: "Couldn’t fully reset Spotify. Quit Office Speaker and try again." });
+    }
   }
   // Stopped, quitting, or updating while we waited: don't start after all.
   if (quitting || engine || epoch !== engineEpoch || updatePromise) return;
@@ -433,6 +440,8 @@ async function startEngineNow() {
     if (engine !== child) return;
     log(line);
     const plain = line.replace(/\x1b\[[0-9;]*m/g, "");
+    diagnostics.line(plain);
+    playback.logLine(plain);
     const zeroconf = plain.match(/Started ZeroConf service on port (\d+) path (\S+)/);
     if (zeroconf) {
       restartDelay = 2000;
@@ -452,6 +461,7 @@ async function startEngineNow() {
     // e.g. blocked by AppLocker/antivirus: 'exit' may never follow.
     log(`soloist failed to run: ${error.message}`);
     if (engine === child) {
+      playback.reset();
       engine = null;
       socket?.close();
       announcer.stop();
@@ -461,6 +471,7 @@ async function startEngineNow() {
   child.on("exit", (code) => {
     log(`soloist exited with code ${code}`);
     if (engine === child) {
+      playback.reset();
       engine = null;
       socket?.close();
       announcer.stop();
@@ -492,6 +503,7 @@ function stopEngine() {
   clearTimeout(restartTimer);
   engineEpoch++;
   const child = engine;
+  playback.reset();
   engine = null;
   socket?.close();
   socket = null;
@@ -518,7 +530,7 @@ async function restartEngine({ signOut = false } = {}) {
   if (quitting) return;
   if (updatePromise) await updatePromise; // the update restarts it anyway
   await stopEngine();
-  if (signOut) signOutOnStart = true;
+  if (signOut) signOutOnStart = { clearCache: true };
   await startEngine();
 }
 
@@ -535,6 +547,8 @@ function command(name) {
   if (airplayState.active) return airplayCommand(name);
   if (radioState.active) return radioCommand(name);
   switch (name) {
+    case "retry":
+      return state.status === "connected" && playback.retry();
     case "play":
       return sendSoloist("play");
     case "pause":
@@ -1112,7 +1126,7 @@ function cleanKey(value) {
 ipcMain.handle("get-state", () => publicState());
 
 ipcMain.handle("command", (_event, name) => {
-  if (["play", "pause", "next", "prev", "disconnect"].includes(name)) command(name);
+  if (["play", "pause", "next", "prev", "disconnect", "retry"].includes(name)) command(name);
 });
 
 ipcMain.handle("seek", (_event, ms) => {
@@ -1244,7 +1258,14 @@ ipcMain.handle("app-update-check", () => updater?.check());
 ipcMain.handle("app-update-install", () => updater?.install());
 
 ipcMain.handle("copy-logs", () => {
-  clipboard.writeText(engineLog.join("\n"));
+  clipboard.writeText([
+    `Office Speaker ${app.getVersion()} · ${process.platform} · Soloist ${install?.meta()?.version ?? "unknown"}`,
+    "Recent Spotify playback",
+    ...diagnostics.entries,
+    "",
+    "Recent logs",
+    ...engineLog,
+  ].join("\n"));
 });
 
 // ---------------------------------------------------------------- lifecycle

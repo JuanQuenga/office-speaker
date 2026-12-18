@@ -68,9 +68,10 @@ async function run() {
     assert.deepEqual(await positions(), start);
     await click(2);
     await waitForPending();
-    pending({ ok: true, stations: [station], area: "Toronto" });
+    pending({ ok: true, stations: [{ ...station, distanceKm: 3.2 }], area: "Toronto" });
     pending = null;
     await waitFor('document.querySelector(".local-location")?.textContent.includes("Toronto")');
+    await waitFor('document.querySelector(".station-row")?.textContent.includes("3.2 km")');
     await js('document.querySelector(".local-location button").click()');
     await waitFor('document.querySelector(".local-location input") !== null');
     const enterLocation = async value => {
@@ -87,6 +88,7 @@ async function run() {
     await enterLocation("48201");
     await waitForPending();
     await waitFor('document.querySelector(".local-location")?.textContent.includes("Detroit, Michigan")');
+    await waitFor('document.querySelector(".local-location")?.textContent.includes("48201")');
     assert.equal(await js('document.querySelector(".local-location input")'), null);
     pending({ ok: true, stations: [], area: "Detroit, Michigan" });
     pending = null;
@@ -95,7 +97,7 @@ async function run() {
     await waitFor('document.querySelector(".local-location input")?.value === "48201"');
     await js('Array.from(document.querySelectorAll(".local-location button")).find(b => b.textContent === "Use automatic location").click()');
     await waitForPending();
-    pending({ ok: true, stations: [station], area: "Toronto" });
+    pending({ ok: true, stations: [{ ...station, distanceKm: 3.2 }], area: "Toronto" });
     pending = null;
     await waitFor('document.querySelector(".local-location")?.textContent.includes("Toronto")');
     assert.equal(await js('document.querySelector(".local-location").textContent.includes("Automatic")'), true);
@@ -153,6 +155,18 @@ async function run() {
   pushUpdate("current");
   await waitFor(button + ' === null');
   console.log("Sidebar update action and release notes passed");
+
+  const commands = [];
+  ipcMain.handle("command", (_, name) => { commands.push(name); });
+  Object.assign(state, { status: "connected", source: "spotify", soloist: { failedTrack: "Chosen song" } });
+  win.webContents.send("state", state);
+  await js('document.querySelector("nav button").click()');
+  await waitFor('document.querySelector("[role=status]")?.textContent.includes("Chosen song")');
+  assert.deepEqual(commands, []);
+  await js('document.querySelector("[role=status] button").click()');
+  await js("window.speaker.getState()");
+  assert.deepEqual(commands, ["retry"]);
+  console.log("Spotify retry action passed");
 
   async function waitForPending() {
     for (let i = 0; i < 100 && !pending; i++) await new Promise(resolve => setTimeout(resolve, 20));

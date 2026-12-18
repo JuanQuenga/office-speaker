@@ -395,7 +395,8 @@
           $("list").replaceChildren(
             ...stations.map((s) => {
               const icon = s.favicon ? el("img", { src: s.favicon, alt: "", loading: "lazy", onerror() { this.replaceWith(el("div", { className: "ph", textContent: "♫" })); } }) : el("div", { className: "ph", textContent: "♫" });
-              const info = s.countryCode === "US" ? "United States" : s.country;
+              const country = s.countryCode === "US" ? "United States" : s.country;
+              const info = s.distanceKm == null ? country : s.distanceKm + " km · " + country;
               const row = el("button", { className: "row", onclick: () => play(s) }, [
                 icon,
                 el("div", { style: "min-width:0;flex:1" }, [el("div", { className: "name", textContent: s.name }), el("div", { className: "info", textContent: info })]),

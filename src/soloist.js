@@ -223,15 +223,18 @@ class SoloistInstall {
   }
 
   /**
-   * Signs out whoever is connected: clears Soloist's stored session and caches
-   * but keeps .device_id, so phones still see the same speaker.
+   * Keep the speaker identity across sessions. Only an explicit reset should
+   * discard the separate playback cache, which can survive an upgrade.
    */
-  async resetSession() {
+  async resetSession({ clearCache = false } = {}) {
     const idFile = path.join(this.dataDir, ".device_id");
     const deviceId = fs.existsSync(idFile) ? await fsp.readFile(idFile) : null;
     await fsp.rm(this.dataDir, { recursive: true, force: true });
     await fsp.mkdir(this.dataDir, { recursive: true });
     if (deviceId) await fsp.writeFile(idFile, deviceId);
+    if (clearCache) {
+      await fsp.rm(this.cacheDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    }
   }
 }
 

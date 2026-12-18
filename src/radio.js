@@ -11,6 +11,17 @@ const API = "https://all.api.radio-browser.info/json";
 // Chromium can play these directly; HLS playlists and odd codecs are left out.
 const PLAYABLE = new Set(["MP3", "AAC", "AAC+", "OGG", "OPUS", "FLAC"]);
 const RESULT_LIMIT = 60;
+const LOCAL_RADIUS_KM = 50;
+
+// Directory coordinates describe the listing, not necessarily the transmitter.
+function distanceKm(place, row) {
+  const coords = [place.latitude, place.longitude, row.geo_lat, row.geo_long];
+  if (coords.some((v, i) => !String(v ?? "").trim() || !(Math.abs(Number(v)) <= (i % 2 ? 180 : 90)))) return Infinity;
+  const [lat, lon, otherLat, otherLon] = coords.map(v => Number(v) * Math.PI / 180);
+  const a = Math.sin((otherLat - lat) / 2) ** 2 +
+    Math.cos(lat) * Math.cos(otherLat) * Math.sin((otherLon - lon) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(Math.min(1, a)));
+}
 
 /** Electron's network stack: system proxy, certificate store, and ICY status lines. */
 function electronNet() {
@@ -44,7 +55,7 @@ class RadioDirectory {
     return response.json();
   }
 
-  async stations(path, params = {}) {
+  async stations(path, params = {}, place = null) {
     const rows = await this.request(path, {
       hidebroken: "true",
       order: "clickcount",
@@ -52,25 +63,29 @@ class RadioDirectory {
       limit: RESULT_LIMIT * 2, // some get filtered out below
       ...params,
     });
+    const candidates = rows.map(row => ({ row, distance: place ? distanceKm(place, row) : 0 }));
+    if (place) candidates.sort((a, b) => a.distance - b.distance);
     const seen = new Set();
     const stations = [];
-    for (const row of rows) {
+    for (const { row, distance } of candidates) {
+      if (distance > LOCAL_RADIUS_KM) continue;
       const station = toStation(row);
       if (!station) continue;
       // The directory has many duplicates of big stations.
       const key = `${station.name.toLowerCase()}|${station.country}`;
       if (seen.has(key)) continue;
       seen.add(key);
+      if (place) station.distanceKm = Math.round(distance * 10) / 10;
       stations.push(station);
       if (stations.length >= RESULT_LIMIT) break;
     }
     return stations;
   }
 
-  nearby({ latitude, longitude }) {
+  nearby(place) {
     return this.stations("/stations/search", {
-      geo_lat: latitude, geo_long: longitude, geo_distance: 50000,
-    });
+      geo_lat: place.latitude, geo_long: place.longitude, geo_distance: LOCAL_RADIUS_KM * 1000,
+    }, place);
   }
 
   popular() {

@@ -481,6 +481,12 @@ function Player({ state, onNavigate }: { state: SpeakerState; onNavigate: (page:
           <p>{state.message}</p>
         </div>
       )}
+      {state.source === "spotify" && state.soloist.failedTrack != null && (
+        <div role="status" className="relative z-10 mx-6 flex items-center gap-3 rounded-xl bg-foreground/5 px-3 py-2 text-sm">
+          <span className="min-w-0 flex-1 truncate">Spotify skipped {state.soloist.failedTrack ? `“${state.soloist.failedTrack}”` : "this song"} after a playback error.</span>
+          <Button size="sm" onClick={() => window.speaker.command("retry")}>Play song directly</Button>
+        </div>
+      )}
       {connected ? <NowPlaying state={state} /> : <Waiting state={state} onNavigate={onNavigate} />}
     </div>
   );
@@ -787,7 +793,9 @@ function StationRow({ station, state, number }: { station: Station; state: Speak
         </span>
         <span className="min-w-0">
           <span className={cn("block truncate text-sm font-medium tracking-tight", current && "text-primary")}>{station.name}</span>
-          <span className="mt-0.5 block truncate text-xs text-muted-foreground">{countryName(station)}</span>
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+            {station.distanceKm != null && `${station.distanceKm} km · `}{countryName(station)}
+          </span>
         </span>
         <span className="ml-auto flex shrink-0 items-center gap-4">
           {tag && <span className="station-tag">{tag}</span>}

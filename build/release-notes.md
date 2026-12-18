@@ -1,4 +1,5 @@
-- Start with radio or AirPlay and add Spotify later in Settings.
-- Find nearby stations and change your location in Local Radio.
-- Switch radio tabs without losing your place.
-- See what’s new and restart to update from the sidebar.
+- Refresh missing Spotify song titles and keep titles already received.
+- Retry a skipped song when Spotify reports a playback error and identifies the track.
+- Clear Spotify’s playback cache with Disconnect listener.
+- See recent track changes, shuffle state and playback errors at the top of copied logs.
+- Browse nearby radio stations by distance on desktop and phone.
